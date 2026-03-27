@@ -101,3 +101,7 @@ $RECYCLE.BIN/
 # Package Managers
 node_modules/
 packages/
+
+
+docs/*
+.trae/*
