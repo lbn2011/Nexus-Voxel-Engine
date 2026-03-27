@@ -1,0 +1,64 @@
+# Nexus Voxel Engine 全局配置文件
+# Global Configuration for Nexus Voxel Engine
+
+[display]
+# 窗口分辨率
+width = 1920
+height = 1080
+# 是否全屏
+fullscreen = false
+# 垂直同步
+vsync = true
+# 渲染后端选择: "vulkan" 或 "opengl"
+renderer = "vulkan"
+# 验证层（仅 Debug 模式下生效）
+enable_validation = true
+
+[graphics]
+# 渲染距离（区块数）
+render_distance = 16
+# 视距外 LOD 级别
+lod_distance = 32
+# 最大帧率 (0 = 无限制)
+max_fps = 0
+# 是否启用雾效
+fog = true
+# 是否启用动态光照
+dynamic_lighting = true
+
+[audio]
+# 主音量 (0.0 - 1.0)
+master_volume = 1.0
+# 音乐音量
+music_volume = 0.8
+# 音效音量
+sound_volume = 1.0
+
+[input]
+# 鼠标灵敏度
+mouse_sensitivity = 0.5
+# 按键绑定（示例）
+[key_bindings]
+forward = "W"
+backward = "S"
+left = "A"
+right = "D"
+jump = "Space"
+sneak = "Shift"
+sprint = "Ctrl"
+
+[performance]
+# 工作线程数 (0 = 自动检测)
+worker_threads = 0
+# 区块更新线程数
+chunk_update_threads = 0
+# 是否启用内存池
+use_memory_pool = true
+
+[logging]
+# 日志级别: trace, debug, info, warn, error, critical
+level = "debug"
+# 日志输出到文件
+log_to_file = true
+# 日志输出到控制台
+log_to_console = true

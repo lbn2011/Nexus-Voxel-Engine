@@ -26,6 +26,7 @@ Makefile
 !CMakePresets.json
 
 # vcpkg
+vcpkg/
 vcpkg_installed/
 
 # Compiled Object files
@@ -64,7 +65,6 @@ vcpkg_installed/
 *.idb
 *.pdb
 *.ilk
-*.log
 
 # Windows image file caches
 Thumbs.db
@@ -102,6 +102,31 @@ $RECYCLE.BIN/
 node_modules/
 packages/
 
+# Nexus Voxel Engine specific
+# 日志目录（保留示例配置）
+logs/
+*.log
+!logs/.gitkeep
 
-docs/*
-.trae/*
+# 存档目录
+saves/
+!saves/.gitkeep
+
+# 模组目录
+mods/
+!mods/.gitkeep
+
+# 资源包目录
+resourcepacks/
+!resourcepacks/.gitkeep
+
+# 本地配置文件（保留示例配置）
+config/*.local.toml
+config/*.local.json
+!config/global_config.toml
+
+# IDE
+.trae/
+
+# 文档（保留项目文档）
+# docs/ - 不要忽略，因为包含项目文档
