@@ -130,3 +130,6 @@ config/*.local.json
 
 # 文档（保留项目文档）
 # docs/ - 不要忽略，因为包含项目文档
+
+#其他文件
+Reference Project/*
