@@ -5,7 +5,10 @@
   "dependencies": [
     "glfw3",
     "glm",
-    "imgui",
+    {
+      "name": "imgui",
+      "features": ["glfw-binding", "opengl3-binding"]
+    },
     "spdlog",
     "nlohmann-json",
     "toml11",

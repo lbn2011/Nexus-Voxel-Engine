@@ -5,6 +5,7 @@
 #include "world/World.hpp"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <imgui.h>
 #include <string>
 
 constexpr const char* VERTEX_SHADER_SOURCE = R"(
@@ -206,6 +207,18 @@ int main() {
                 rhi.drawIndexed(cmd);
             }
         }
+
+        ImGui::Begin("Nexus Voxel Engine - Phase 1");
+        ImGui::Text("Phase 1 Complete!");
+        ImGui::Text("Components:");
+        ImGui::BulletText("CMake Build System");
+        ImGui::BulletText("Log System (spdlog)");
+        ImGui::BulletText("Task System (Thread Pool)");
+        ImGui::BulletText("RHI Abstraction (OpenGL)");
+        ImGui::BulletText("World Data Structures (SOA)");
+        ImGui::BulletText("Registry System");
+        ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+        ImGui::End();
 
         rhi.endFrame();
     }

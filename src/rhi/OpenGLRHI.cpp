@@ -93,6 +93,18 @@ bool OpenGLRHI::initialize(const RHIConfig& config) {
     glGenVertexArrays(1, &m_vao);
     glBindVertexArray(m_vao);
 
+    // Initialize ImGui
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+    ImGui::StyleColorsDark();
+
+    ImGui_ImplGlfw_InitForOpenGL(m_window, true);
+    ImGui_ImplOpenGL3_Init("#version 450");
+
     NVE_RENDER_INFO("OpenGL RHI initialized successfully!");
     NVE_RENDER_INFO("OpenGL Version: {}", reinterpret_cast<const char*>(glGetString(GL_VERSION)));
     NVE_RENDER_INFO("Renderer: {}", reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
@@ -107,6 +119,11 @@ void OpenGLRHI::shutdown() {
     }
 
     NVE_RENDER_INFO("Shutting down OpenGL RHI...");
+
+    // Shutdown ImGui
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
 
     for (auto& [handle, glHandle] : m_pipelineMap) {
         glDeleteProgram(glHandle);
@@ -143,12 +160,20 @@ void OpenGLRHI::shutdown() {
 void OpenGLRHI::beginFrame() {
     glfwPollEvents();
 
+    // Start ImGui frame
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
     glClearColor(m_clearColor.r, m_clearColor.g, m_clearColor.b, m_clearColor.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_DEPTH_TEST);
 }
 
 void OpenGLRHI::endFrame() {
+    // Render ImGui
+    renderImGui();
+
     glfwSwapBuffers(m_window);
     checkGLError("endFrame");
 }
@@ -419,7 +444,8 @@ void OpenGLRHI::drawIndexedIndirect(Buffer& indirectBuffer, u32 drawCount, u32 s
 }
 
 void OpenGLRHI::renderImGui() {
-    // ImGui is temporarily disabled
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
 } // namespace nve::rhi
