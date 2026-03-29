@@ -9,13 +9,10 @@
     "spdlog",
     "nlohmann-json",
     "toml11",
-    "fastnoise2",
     "miniaudio",
     "cereal",
     "msgpack",
-    "vulkan-hpp",
     "vk-bootstrap",
     "glad"
-  ],
-  "builtin-baseline": "b472291f295551b7127359ea38fdd2ca092f6f1b"
+  ]
 }

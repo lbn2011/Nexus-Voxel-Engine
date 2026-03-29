@@ -1,6 +1,6 @@
 #include "core/LogManager.hpp"
 #include <spdlog/sinks/stdout_color_sinks.h>
-#include <spdlog/sinks/basic_file_sinks.h>
+#include <spdlog/sinks/basic_file_sink.h>
 #include <chrono>
 #include <iomanip>
 #include <sstream>

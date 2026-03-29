@@ -1,13 +1,16 @@
-﻿# CMakeList.txt: Nexus Voxel Engine 的 CMake 项目
+# CMakeList.txt: Nexus Voxel Engine 的 CMake 项目
 cmake_minimum_required (VERSION 3.28)
 
-# 项目名称和版本
+set(CMAKE_MSVC_EXTERNAL_HEADERS OFF)
+
 project(NexusVoxelEngine VERSION 1.0.0 LANGUAGES CXX)
 
 # 设置 C++ 标准为 C++23
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_INCLUDE_DIRECTORIES_PROJECT_BEFORE_EXTERN ON)
 
 # 如果支持，请为 MSVC 编译器启用热重载
 if (POLICY CMP0141)
@@ -27,11 +30,16 @@ find_package(imgui CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(toml11 CONFIG REQUIRED)
-find_package(FastNoise2 CONFIG REQUIRED)
-find_package(miniaudio CONFIG REQUIRED)
 find_package(cereal CONFIG REQUIRED)
-find_package(msgpack CONFIG REQUIRED)
+find_package(msgpack-cxx CONFIG REQUIRED)
 find_package(Vulkan REQUIRED)
+find_package(vk-bootstrap CONFIG REQUIRED)
+find_path(MINIAUDIO_INCLUDE_DIRS "miniaudio.h")
+
+set(VCPKG_INCLUDE_DIR "${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/include")
+
+set(FASTNOISE2_ROOT "${CMAKE_SOURCE_DIR}/third_party/FastNoise2/FastNoise2")
+set(FASTNOISE2_INCLUDE_DIR "${FASTNOISE2_ROOT}/include")
 
 # 源文件列表
 set(SOURCES
@@ -53,6 +61,13 @@ target_include_directories(${PROJECT_NAME}
     PRIVATE
         ${CMAKE_SOURCE_DIR}/include
         ${Vulkan_INCLUDE_DIRS}
+        ${MINIAUDIO_INCLUDE_DIRS}
+        ${FASTNOISE2_INCLUDE_DIR}
+)
+
+target_include_directories(${PROJECT_NAME}
+    SYSTEM PRIVATE
+        ${VCPKG_INCLUDE_DIR}
 )
 
 # 链接依赖库
@@ -64,21 +79,20 @@ target_link_libraries(${PROJECT_NAME}
         spdlog::spdlog
         nlohmann_json::nlohmann_json
         toml11::toml11
-        FastNoise2
-        miniaudio
         cereal::cereal
-        msgpackc
+        msgpack-cxx
         Vulkan::Vulkan
+        vk-bootstrap::vk-bootstrap
+        debug "${FASTNOISE2_ROOT}/lib/FastNoiseD.lib"
+        optimized "${FASTNOISE2_ROOT}/lib/FastNoise.lib"
 )
 
 # 平台特定配置
 if(WIN32)
     target_compile_definitions(${PROJECT_NAME} PRIVATE NVE_PLATFORM_WINDOWS)
-    # Windows 特定的优化选项
     if(MSVC)
-        target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX- /utf-8)
-        # 启用多核编译
-        target_compile_options(${PROJECT_NAME} PRIVATE /MP)
+        target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX- /utf-8 /MP)
+        target_compile_options(${PROJECT_NAME} PRIVATE "/I${VCPKG_INCLUDE_DIR}")
     endif()
 elseif(UNIX AND NOT APPLE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE NVE_PLATFORM_LINUX)
@@ -99,6 +113,14 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
         target_compile_options(${PROJECT_NAME} PRIVATE -O3 -march=native)
     endif()
 endif()
+
+# 自动复制 FastNoise2 DLL 文件到输出目录
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${FASTNOISE2_ROOT}/bin/$<IF:$<CONFIG:Debug>,FastNoiseD.dll,FastNoise.dll>"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    COMMENT "Copying FastNoise2 DLL to output directory"
+)
 
 # 将项目设置为启动项目（Visual Studio）
 if(MSVC)
