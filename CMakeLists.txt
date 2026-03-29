@@ -34,6 +34,7 @@ find_package(cereal CONFIG REQUIRED)
 find_package(msgpack-cxx CONFIG REQUIRED)
 find_package(Vulkan REQUIRED)
 find_package(vk-bootstrap CONFIG REQUIRED)
+find_package(glad CONFIG REQUIRED)
 find_path(MINIAUDIO_INCLUDE_DIRS "miniaudio.h")
 
 set(VCPKG_INCLUDE_DIR "${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/include")
@@ -45,12 +46,24 @@ set(FASTNOISE2_INCLUDE_DIR "${FASTNOISE2_ROOT}/include")
 set(SOURCES
     "src/main.cpp"
     "src/core/LogManager.cpp"
+    "src/core/TaskSystem.cpp"
+    "src/rhi/OpenGLRHI.cpp"
+    "src/world/ChunkSection.cpp"
+    "src/world/Chunk.cpp"
+    "src/world/World.cpp"
 )
 
 # 头文件列表
 set(HEADERS
     "include/core/LogManager.hpp"
     "include/core/Types.hpp"
+    "include/core/TaskSystem.hpp"
+    "include/core/Registry.hpp"
+    "include/rhi/IRHI.hpp"
+    "include/rhi/OpenGLRHI.hpp"
+    "include/world/ChunkSection.hpp"
+    "include/world/Chunk.hpp"
+    "include/world/World.hpp"
 )
 
 # 创建可执行文件
@@ -83,6 +96,7 @@ target_link_libraries(${PROJECT_NAME}
         msgpack-cxx
         Vulkan::Vulkan
         vk-bootstrap::vk-bootstrap
+        glad::glad
         debug "${FASTNOISE2_ROOT}/lib/FastNoiseD.lib"
         optimized "${FASTNOISE2_ROOT}/lib/FastNoise.lib"
 )
