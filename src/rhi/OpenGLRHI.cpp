@@ -1,4 +1,5 @@
 #include "rhi/OpenGLRHI.hpp"
+#include "renderer/ChunkMeshBuilder.hpp"
 
 namespace nve::rhi {
 
@@ -395,14 +396,29 @@ void OpenGLRHI::setUniform(const String& name, i32 value) {
     }
 }
 
+void OpenGLRHI::setUniform(const String& name, const glm::vec3& vec) {
+    if (m_currentProgram) {
+        GLint location = glGetUniformLocation(m_currentProgram, name.c_str());
+        glUniform3fv(location, 1, &vec[0]);
+    }
+}
+
 void OpenGLRHI::bindVertexBuffer(Buffer& buffer) {
     auto it = m_bufferMap.find(buffer.handle);
     if (it != m_bufferMap.end()) {
         glBindBuffer(GL_ARRAY_BUFFER, it->second);
+        
         glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(renderer::BlockVertex), (void*)offsetof(renderer::BlockVertex, position));
+        
         glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(renderer::BlockVertex), (void*)offsetof(renderer::BlockVertex, normal));
+        
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(renderer::BlockVertex), (void*)offsetof(renderer::BlockVertex, uv));
+        
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(renderer::BlockVertex), (void*)offsetof(renderer::BlockVertex, color));
     }
     checkGLError("bindVertexBuffer");
 }

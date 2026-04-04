@@ -42,6 +42,7 @@ public:
 
     void setUniform(const String& name, const glm::mat4& matrix) override;
     void setUniform(const String& name, const glm::vec4& vec) override;
+    void setUniform(const String& name, const glm::vec3& vec) override;
     void setUniform(const String& name, f32 value) override;
     void setUniform(const String& name, i32 value) override;
 

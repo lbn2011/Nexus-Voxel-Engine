@@ -107,6 +107,7 @@ public:
 
     virtual void setUniform(const String& name, const glm::mat4& matrix) = 0;
     virtual void setUniform(const String& name, const glm::vec4& vec) = 0;
+    virtual void setUniform(const String& name, const glm::vec3& vec) = 0;
     virtual void setUniform(const String& name, f32 value) = 0;
     virtual void setUniform(const String& name, i32 value) = 0;
 

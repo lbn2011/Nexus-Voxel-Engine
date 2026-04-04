@@ -19,8 +19,11 @@ if (POLICY CMP0141)
 endif()
 
 # 配置 vcpkg 工具链（如果使用 vcpkg）
-if(NOT DEFINED CMAKE_TOOLCHAIN_FILE AND EXISTS "${CMAKE_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake")
-    set(CMAKE_TOOLCHAIN_FILE "${CMAKE_SOURCE_DIR}/vcpkg/scripts/buildsystems/vcpkg.cmake")
+# 工具链文件路径应该通过 CMAKE_TOOLCHAIN_FILE 环境变量或命令行参数传入
+# 例如: cmake -DCMAKE_TOOLCHAIN_FILE=[path/to/vcpkg]/scripts/buildsystems/vcpkg.cmake
+if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
+    message(STATUS "Using vcpkg from VCPKG_ROOT: ${CMAKE_TOOLCHAIN_FILE}")
 endif()
 
 # 查找所有依赖库
@@ -32,8 +35,8 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(toml11 CONFIG REQUIRED)
 find_package(cereal CONFIG REQUIRED)
 find_package(msgpack-cxx CONFIG REQUIRED)
-find_package(Vulkan REQUIRED)
-find_package(vk-bootstrap CONFIG REQUIRED)
+# find_package(Vulkan REQUIRED)
+# find_package(vk-bootstrap CONFIG REQUIRED)
 find_package(glad CONFIG REQUIRED)
 find_path(MINIAUDIO_INCLUDE_DIRS "miniaudio.h")
 
@@ -51,6 +54,13 @@ set(SOURCES
     "src/world/ChunkSection.cpp"
     "src/world/Chunk.cpp"
     "src/world/World.cpp"
+    "src/world/WorldGenerator.cpp"
+    "src/ecs/Entity.cpp"
+    "src/input/InputManager.cpp"
+    "src/game/CameraSystem.cpp"
+    "src/game/BlockInteraction.cpp"
+    "src/renderer/ChunkMeshBuilder.cpp"
+    "src/renderer/FrustumCulling.cpp"
 )
 
 # 头文件列表
@@ -59,11 +69,22 @@ set(HEADERS
     "include/core/Types.hpp"
     "include/core/TaskSystem.hpp"
     "include/core/Registry.hpp"
+    "include/core/Utilities.hpp"
     "include/rhi/IRHI.hpp"
     "include/rhi/OpenGLRHI.hpp"
     "include/world/ChunkSection.hpp"
     "include/world/Chunk.hpp"
     "include/world/World.hpp"
+    "include/world/WorldGenerator.hpp"
+    "include/ecs/Entity.hpp"
+    "include/ecs/Component.hpp"
+    "include/ecs/System.hpp"
+    "include/ecs/Components.hpp"
+    "include/input/InputManager.hpp"
+    "include/game/CameraSystem.hpp"
+    "include/game/BlockInteraction.hpp"
+    "include/renderer/ChunkMeshBuilder.hpp"
+    "include/renderer/FrustumCulling.hpp"
 )
 
 # 创建可执行文件
@@ -73,7 +94,7 @@ add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
 target_include_directories(${PROJECT_NAME}
     PRIVATE
         ${CMAKE_SOURCE_DIR}/include
-        ${Vulkan_INCLUDE_DIRS}
+        # ${Vulkan_INCLUDE_DIRS}
         ${MINIAUDIO_INCLUDE_DIRS}
         ${FASTNOISE2_INCLUDE_DIR}
 )
@@ -94,8 +115,8 @@ target_link_libraries(${PROJECT_NAME}
         toml11::toml11
         cereal::cereal
         msgpack-cxx
-        Vulkan::Vulkan
-        vk-bootstrap::vk-bootstrap
+        # Vulkan::Vulkan
+        # vk-bootstrap::vk-bootstrap
         glad::glad
         debug "${FASTNOISE2_ROOT}/lib/FastNoiseD.lib"
         optimized "${FASTNOISE2_ROOT}/lib/FastNoise.lib"
@@ -130,10 +151,29 @@ endif()
 
 # 自动复制 FastNoise2 DLL 文件到输出目录
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "Copying FastNoise2 DLL..."
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${FASTNOISE2_ROOT}/bin/$<IF:$<CONFIG:Debug>,FastNoiseD.dll,FastNoise.dll>"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
     COMMENT "Copying FastNoise2 DLL to output directory"
+    VERBATIM
+)
+
+# 自动复制 assets 目录到输出目录（更健壮的版本）
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "Copying assets directory..."
+    COMMAND ${CMAKE_COMMAND} -E remove_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets" 2>nul || true
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/assets"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets"
+    COMMENT "Copying assets directory to output directory"
+    VERBATIM
+)
+
+# 打印调试信息
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "Build complete! Output directory: $<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    VERBATIM
 )
 
 # 将项目设置为启动项目（Visual Studio）
