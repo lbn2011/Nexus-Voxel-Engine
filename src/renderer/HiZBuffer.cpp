@@ -6,6 +6,12 @@ namespace nve {
 
 namespace renderer {
 
+/**
+ * @brief HiZ 缓冲构造函数
+ * @param width 基础宽度
+ * @param height 基础高度
+ * @param maxLevels 最大层级数
+ */
 HiZBuffer::HiZBuffer(int width, int height, int maxLevels) 
     : maxLevels(maxLevels), baseWidth(width), baseHeight(height) {
     createTextures();
@@ -13,6 +19,10 @@ HiZBuffer::HiZBuffer(int width, int height, int maxLevels)
     createShaders();
 }
 
+/**
+ * @brief HiZ 缓冲析构函数
+ * 清理所有 OpenGL 资源
+ */
 HiZBuffer::~HiZBuffer() {
     // 清理资源
     glDeleteTextures(1, &depthTexture);
@@ -31,6 +41,9 @@ HiZBuffer::~HiZBuffer() {
     }
 }
 
+/**
+ * @brief 创建深度纹理和 HiZ 层级纹理
+ */
 void HiZBuffer::createTextures() {
     // 创建基础深度纹理
     glGenTextures(1, &depthTexture);
@@ -71,6 +84,9 @@ void HiZBuffer::createTextures() {
     }
 }
 
+/**
+ * @brief 创建帧缓冲对象
+ */
 void HiZBuffer::createFramebuffers() {
     // 创建基础深度帧缓冲
     glGenFramebuffers(1, &depthFramebuffer);
@@ -91,12 +107,19 @@ void HiZBuffer::createFramebuffers() {
     }
 }
 
+/**
+ * @brief 创建着色器
+ */
 void HiZBuffer::createShaders() {
     // 简化实现，实际需要创建真正的着色器
     // downsampleShader = new ShaderProgram(vertexShaderSource, fragmentShaderSource);
     // debugShader = new ShaderProgram(vertexShaderSource, debugFragmentShaderSource);
 }
 
+/**
+ * @brief 更新 HiZ 缓冲
+ * 从基础深度纹理开始，逐级下采样生成层级深度纹理
+ */
 void HiZBuffer::update() {
     // 从基础深度纹理开始，逐级下采样
     GLuint currentTexture = depthTexture;
@@ -126,18 +149,33 @@ void HiZBuffer::update() {
     glViewport(0, 0, baseWidth, baseHeight);
 }
 
+/**
+ * @brief 绑定深度纹理
+ */
 void HiZBuffer::bindDepthTexture() {
     glBindTexture(GL_TEXTURE_2D, depthTexture);
 }
 
+/**
+ * @brief 解绑深度纹理
+ */
 void HiZBuffer::unbindDepthTexture() {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+/**
+ * @brief 获取深度纹理
+ * @return 深度纹理 ID
+ */
 GLuint HiZBuffer::getDepthTexture() const {
     return depthTexture;
 }
 
+/**
+ * @brief 获取指定层级的 HiZ 纹理
+ * @param level 层级
+ * @return HiZ 纹理 ID
+ */
 GLuint HiZBuffer::getHiZTexture(int level) const {
     if (level >= 0 && level < levels.size()) {
         return levels[level].texture;
@@ -145,10 +183,19 @@ GLuint HiZBuffer::getHiZTexture(int level) const {
     return 0;
 }
 
+/**
+ * @brief 获取最大层级数
+ * @return 最大层级数
+ */
 int HiZBuffer::getMaxLevels() const {
     return maxLevels;
 }
 
+/**
+ * @brief 调整 HiZ 缓冲大小
+ * @param width 新宽度
+ * @param height 新高度
+ */
 void HiZBuffer::resize(int width, int height) {
     baseWidth = width;
     baseHeight = height;
@@ -168,6 +215,9 @@ void HiZBuffer::resize(int width, int height) {
     createFramebuffers();
 }
 
+/**
+ * @brief 调试绘制 HiZ 纹理
+ */
 void HiZBuffer::debugDraw() {
     // 简化实现，实际需要渲染 HiZ 纹理到屏幕
 }

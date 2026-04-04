@@ -4,6 +4,13 @@
 
 namespace nve::game {
 
+/**
+ * @brief 射线检测
+ * @param world 世界
+ * @param origin 射线起点
+ * @param direction 射线方向
+ * @return 射线命中结果
+ */
 RayHit BlockInteraction::rayCast(
     world::World& world,
     const glm::vec3& origin,
@@ -60,6 +67,13 @@ RayHit BlockInteraction::rayCast(
     return result;
 }
 
+/**
+ * @brief 放置方块
+ * @param world 世界
+ * @param hit 射线命中结果
+ * @param blockId 方块ID
+ * @return 是否成功放置
+ */
 bool BlockInteraction::placeBlock(
     world::World& world,
     const RayHit& hit,
@@ -90,6 +104,12 @@ bool BlockInteraction::placeBlock(
     return true;
 }
 
+/**
+ * @brief 破坏方块
+ * @param world 世界
+ * @param hit 射线命中结果
+ * @return 是否成功破坏
+ */
 bool BlockInteraction::breakBlock(
     world::World& world,
     const RayHit& hit) {

@@ -8,34 +8,66 @@
 
 namespace nve {
 
+/**
+ * @brief 日志管理器类，负责管理系统日志
+ */
 class LogManager {
 public:
+    /**
+     * @brief 获取单例实例
+     * @return 日志管理器实例
+     */
     static LogManager& getInstance();
 
     // 禁用拷贝
     LogManager(const LogManager&) = delete;
     LogManager& operator=(const LogManager&) = delete;
 
-    // 初始化日志系统
+    /**
+     * @brief 初始化日志系统
+     */
     void initialize();
 
-    // 关闭日志系统
+    /**
+     * @brief 关闭日志系统
+     */
     void shutdown();
 
-    // 获取各个 logger
+    /**
+     * @brief 获取核心日志器
+     * @return 核心日志器
+     */
     std::shared_ptr<spdlog::logger> getCoreLogger() { return m_coreLogger; }
+    /**
+     * @brief 获取渲染日志器
+     * @return 渲染日志器
+     */
     std::shared_ptr<spdlog::logger> getRenderLogger() { return m_renderLogger; }
+    /**
+     * @brief 获取模组日志器
+     * @return 模组日志器
+     */
     std::shared_ptr<spdlog::logger> getModLogger() { return m_modLogger; }
+    /**
+     * @brief 获取 IO 日志器
+     * @return IO 日志器
+     */
     std::shared_ptr<spdlog::logger> getIOLogger() { return m_ioLogger; }
 
 private:
+    /**
+     * @brief 构造函数
+     */
     LogManager() = default;
+    /**
+     * @brief 析构函数
+     */
     ~LogManager() = default;
 
-    std::shared_ptr<spdlog::logger> m_coreLogger;
-    std::shared_ptr<spdlog::logger> m_renderLogger;
-    std::shared_ptr<spdlog::logger> m_modLogger;
-    std::shared_ptr<spdlog::logger> m_ioLogger;
+    std::shared_ptr<spdlog::logger> m_coreLogger;   ///< 核心日志器
+    std::shared_ptr<spdlog::logger> m_renderLogger; ///< 渲染日志器
+    std::shared_ptr<spdlog::logger> m_modLogger;    ///< 模组日志器
+    std::shared_ptr<spdlog::logger> m_ioLogger;     ///< IO 日志器
 };
 
 } // namespace nve

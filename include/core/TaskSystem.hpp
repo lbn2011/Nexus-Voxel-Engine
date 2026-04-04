@@ -12,16 +12,38 @@
 
 namespace nve {
 
+/**
+ * @brief 任务系统类，用于管理并发任务
+ */
 class TaskSystem {
 public:
+    /**
+     * @brief 获取单例实例
+     * @return 任务系统实例
+     */
     static TaskSystem& getInstance();
 
     TaskSystem(const TaskSystem&) = delete;
     TaskSystem& operator=(const TaskSystem&) = delete;
 
+    /**
+     * @brief 初始化任务系统
+     * @param threadCount 线程数量，0 表示自动设置
+     */
     void initialize(u32 threadCount = 0);
+    /**
+     * @brief 关闭任务系统
+     */
     void shutdown();
 
+    /**
+     * @brief 提交任务
+     * @tparam F 函数类型
+     * @tparam Args 参数类型
+     * @param func 函数
+     * @param args 参数
+     * @return 任务结果的 future
+     */
     template<typename F, typename... Args>
     auto submit(F&& func, Args&&... args) -> std::future<std::invoke_result_t<F, Args...>> {
         using ReturnType = std::invoke_result_t<F, Args...>;
@@ -43,25 +65,45 @@ public:
         return result;
     }
 
+    /**
+     * @brief 等待所有任务完成
+     */
     void waitForAllTasks();
 
+    /**
+     * @brief 检查任务系统是否运行
+     * @return 是否运行
+     */
     bool isRunning() const { return m_running.load(std::memory_order_acquire); }
+    /**
+     * @brief 获取任务数量
+     * @return 任务数量
+     */
     u32 getTaskCount() const { return m_taskCount.load(std::memory_order_relaxed); }
 
 private:
+    /**
+     * @brief 构造函数
+     */
     TaskSystem() = default;
+    /**
+     * @brief 析构函数
+     */
     ~TaskSystem() = default;
 
+    /**
+     * @brief 工作线程函数
+     */
     void workerThread();
 
-    std::vector<std::thread> m_workers;
-    std::queue<std::function<void()>> m_tasks;
-    std::mutex m_queueMutex;
-    std::condition_variable m_queueCondition;
-    std::condition_variable m_allTasksDoneCondition;
-    std::mutex m_allTasksDoneMutex;
-    std::atomic<bool> m_running;
-    std::atomic<u32> m_taskCount;
+    std::vector<std::thread> m_workers;                 ///< 工作线程
+    std::queue<std::function<void()>> m_tasks;          ///< 任务队列
+    std::mutex m_queueMutex;                            ///< 队列互斥锁
+    std::condition_variable m_queueCondition;           ///< 队列条件变量
+    std::condition_variable m_allTasksDoneCondition;    ///< 所有任务完成条件变量
+    std::mutex m_allTasksDoneMutex;                     ///< 所有任务完成互斥锁
+    std::atomic<bool> m_running;                        ///< 是否运行
+    std::atomic<u32> m_taskCount;                      ///< 任务数量
 };
 
 } // namespace nve

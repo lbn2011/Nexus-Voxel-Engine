@@ -5,6 +5,10 @@ namespace nve {
 
 thread_local std::deque<byte*> SWMRNibbleArray::WORKING_BYTES_POOL;
 
+/**
+ * @brief 分配字节数组
+ * @return 分配的字节数组指针
+ */
 byte* SWMRNibbleArray::allocateBytes() {
     if (!WORKING_BYTES_POOL.empty()) {
         byte* bytes = WORKING_BYTES_POOL.front();
@@ -14,12 +18,21 @@ byte* SWMRNibbleArray::allocateBytes() {
     return new byte[ARRAY_SIZE]();
 }
 
+/**
+ * @brief 释放字节数组
+ * @param bytes 要释放的字节数组指针
+ */
 void SWMRNibbleArray::freeBytes(byte* bytes) {
     if (bytes) {
         WORKING_BYTES_POOL.push_back(bytes);
     }
 }
 
+/**
+ * @brief 检查数据是否全为零
+ * @param data 数据指针
+ * @return 是否全为零
+ */
 bool SWMRNibbleArray::isAllZero(const byte* data) {
     for (int i = 0; i < ARRAY_SIZE; ++i) {
         if (data[i] != 0) {
@@ -29,6 +42,9 @@ bool SWMRNibbleArray::isAllZero(const byte* data) {
     return true;
 }
 
+/**
+ * @brief SWMRNibbleArray 析构函数
+ */
 SWMRNibbleArray::~SWMRNibbleArray() {
     if (storageUpdating) {
         freeBytes(storageUpdating);
@@ -38,6 +54,11 @@ SWMRNibbleArray::~SWMRNibbleArray() {
     }
 }
 
+/**
+ * @brief 获取可见存储中的值
+ * @param index 索引
+ * @return 存储的值
+ */
 int SWMRNibbleArray::getVisible(int index) const {
     const byte* visibleBytes = storageVisible.load(std::memory_order_acquire);
     if (!visibleBytes) {
@@ -48,6 +69,11 @@ int SWMRNibbleArray::getVisible(int index) const {
     return ((value >> ((index & 1) << 2)) & 0xF);
 }
 
+/**
+ * @brief 设置值
+ * @param index 索引
+ * @param value 值
+ */
 void SWMRNibbleArray::set(int index, int value) {
     if (!updatingDirty) {
         swapUpdatingAndMarkDirty();
@@ -60,6 +86,9 @@ void SWMRNibbleArray::set(int index, int value) {
     );
 }
 
+/**
+ * @brief 交换更新存储并标记为脏
+ */
 void SWMRNibbleArray::swapUpdatingAndMarkDirty() {
     int currentState = stateVisible.load(std::memory_order_acquire);
     byte* currentStorage = storageVisible.load(std::memory_order_acquire);
@@ -91,6 +120,10 @@ void SWMRNibbleArray::swapUpdatingAndMarkDirty() {
     updatingDirty = true;
 }
 
+/**
+ * @brief 更新可见存储
+ * @return 是否更新成功
+ */
 bool SWMRNibbleArray::updateVisible() {
     if (!updatingDirty) {
         return false;
@@ -133,6 +166,10 @@ bool SWMRNibbleArray::updateVisible() {
     return true;
 }
 
+/**
+ * @brief 设置是否隐藏
+ * @param hidden 是否隐藏
+ */
 void SWMRNibbleArray::setHidden(bool hidden) {
     if (hidden) {
         stateUpdating = INIT_STATE_HIDDEN;

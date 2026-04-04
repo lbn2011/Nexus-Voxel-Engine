@@ -4,14 +4,26 @@
 
 namespace nve {
 
+/**
+ * @brief 内存优化器构造函数
+ */
 MemoryOptimizer::MemoryOptimizer() {
     // 初始化内存池
 }
 
+/**
+ * @brief 内存优化器析构函数
+ */
 MemoryOptimizer::~MemoryOptimizer() {
     clearAllPools();
 }
 
+/**
+ * @brief 内部化对象，实现对象去重
+ * @tparam T 对象类型
+ * @param value 要内部化的对象
+ * @return 内部化后的对象指针
+ */
 template<typename T>
 T* MemoryOptimizer::intern(const T& value) {
     // 针对不同类型使用不同的哈希池
@@ -29,6 +41,11 @@ T* MemoryOptimizer::intern(const T& value) {
     }
 }
 
+/**
+ * @brief 从内存池分配对象
+ * @tparam T 对象类型
+ * @return 分配的对象指针
+ */
 template<typename T>
 T* MemoryOptimizer::allocate() {
     std::string poolName = typeid(T).name();
@@ -43,12 +60,22 @@ T* MemoryOptimizer::allocate() {
     return pool->allocate();
 }
 
+/**
+ * @brief 释放对象
+ * @tparam T 对象类型
+ * @param ptr 要释放的对象指针
+ */
 template<typename T>
 void MemoryOptimizer::deallocate(T* ptr) {
     // 简化实现，实际需要跟踪内存块和引用计数
     delete ptr;
 }
 
+/**
+ * @brief 获取内存池大小
+ * @param poolName 内存池名称
+ * @return 内存池大小
+ */
 size_t MemoryOptimizer::getPoolSize(const std::string& poolName) const {
     auto it = memoryPools.find(poolName);
     if (it != memoryPools.end()) {
@@ -58,6 +85,10 @@ size_t MemoryOptimizer::getPoolSize(const std::string& poolName) const {
     return 0;
 }
 
+/**
+ * @brief 清空指定内存池
+ * @param poolName 内存池名称
+ */
 void MemoryOptimizer::clearPool(const std::string& poolName) {
     auto it = memoryPools.find(poolName);
     if (it != memoryPools.end()) {
@@ -65,6 +96,9 @@ void MemoryOptimizer::clearPool(const std::string& poolName) {
     }
 }
 
+/**
+ * @brief 清空所有内存池
+ */
 void MemoryOptimizer::clearAllPools() {
     memoryPools.clear();
 }

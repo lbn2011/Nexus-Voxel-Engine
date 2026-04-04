@@ -5,6 +5,10 @@ namespace nve {
 
 namespace renderer {
 
+/**
+ * @brief 更新视锥体
+ * @param viewProj 视图投影矩阵
+ */
 void OcclusionCulling::Frustum::update(const glm::mat4& viewProj) {
     // 提取视锥体平面
     // 近平面
@@ -50,6 +54,11 @@ void OcclusionCulling::Frustum::update(const glm::mat4& viewProj) {
     }
 }
 
+/**
+ * @brief 检查点是否在视锥体内
+ * @param point 点坐标
+ * @return 是否在视锥体内
+ */
 bool OcclusionCulling::Frustum::contains(const glm::vec3& point) const {
     for (int i = 0; i < 6; ++i) {
         if (glm::dot(glm::vec3(planes[i]), point) + planes[i].w < 0) {
@@ -59,6 +68,12 @@ bool OcclusionCulling::Frustum::contains(const glm::vec3& point) const {
     return true;
 }
 
+/**
+ * @brief 检查球体是否在视锥体内
+ * @param center 球心坐标
+ * @param radius 球体半径
+ * @return 是否在视锥体内
+ */
 bool OcclusionCulling::Frustum::contains(const glm::vec3& center, float radius) const {
     for (int i = 0; i < 6; ++i) {
         float distance = glm::dot(glm::vec3(planes[i]), center) + planes[i].w;
@@ -69,11 +84,23 @@ bool OcclusionCulling::Frustum::contains(const glm::vec3& center, float radius) 
     return true;
 }
 
+/**
+ * @brief OcclusionCulling 构造函数
+ * @param renderDistance 渲染距离
+ * @param maxChunksPerFrame 每帧最大处理区块数
+ */
 OcclusionCulling::OcclusionCulling(float renderDistance, int maxChunksPerFrame) 
     : renderDistance(renderDistance),
       maxChunksPerFrame(maxChunksPerFrame) {
 }
 
+/**
+ * @brief 检查区块是否可见
+ * @param chunkX 区块 X 坐标
+ * @param chunkZ 区块 Z 坐标
+ * @param cameraPos 相机位置
+ * @return 是否可见
+ */
 bool OcclusionCulling::isChunkVisible(int chunkX, int chunkZ, const glm::vec3& cameraPos) {
     // 计算区块中心位置
     glm::vec3 chunkCenter(chunkX * 16 + 8, 64, chunkZ * 16 + 8);
@@ -99,6 +126,12 @@ bool OcclusionCulling::isChunkVisible(int chunkX, int chunkZ, const glm::vec3& c
     return true;
 }
 
+/**
+ * @brief BFS 搜索可见区块
+ * @param startX 起始 X 坐标
+ * @param startZ 起始 Z 坐标
+ * @param cameraPos 相机位置
+ */
 void OcclusionCulling::bfsSearch(int startX, int startZ, const glm::vec3& cameraPos) {
     std::unordered_set<glm::ivec2, FastHash<glm::ivec2>> visited;
     bfsQueue.push(glm::ivec2(startX, startZ));
@@ -136,6 +169,11 @@ void OcclusionCulling::bfsSearch(int startX, int startZ, const glm::vec3& camera
     }
 }
 
+/**
+ * @brief 更新遮挡剔除
+ * @param cameraPos 相机位置
+ * @param viewProj 视图投影矩阵
+ */
 void OcclusionCulling::update(const glm::vec3& cameraPos, const glm::mat4& viewProj) {
     // 更新视锥体
     frustum.update(viewProj);
@@ -164,19 +202,34 @@ void OcclusionCulling::update(const glm::vec3& cameraPos, const glm::mat4& viewP
     }
 }
 
+/**
+ * @brief 获取可见区块列表
+ * @return 可见区块列表
+ */
 const std::vector<glm::ivec2>& OcclusionCulling::getVisibleChunks() const {
     return visibleChunks;
 }
 
+/**
+ * @brief 设置渲染距离
+ * @param distance 渲染距离
+ */
 void OcclusionCulling::setRenderDistance(float distance) {
     renderDistance = distance;
     clearCache();
 }
 
+/**
+ * @brief 获取渲染距离
+ * @return 渲染距离
+ */
 float OcclusionCulling::getRenderDistance() const {
     return renderDistance;
 }
 
+/**
+ * @brief 清理缓存
+ */
 void OcclusionCulling::clearCache() {
     visibilityCache.clear();
 }

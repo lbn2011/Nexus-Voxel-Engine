@@ -3,19 +3,36 @@
 
 namespace nve::rhi {
 
+/**
+ * @brief OpenGLRHI 构造函数
+ */
 OpenGLRHI::OpenGLRHI() {
 }
 
+/**
+ * @brief OpenGLRHI 析构函数
+ */
 OpenGLRHI::~OpenGLRHI() {
     if (m_initialized) {
         shutdown();
     }
 }
 
+/**
+ * @brief GLFW 错误回调函数
+ * @param error 错误代码
+ * @param description 错误描述
+ */
 void OpenGLRHI::glfwErrorCallback(int error, const char* description) {
     NVE_RENDER_ERROR("GLFW Error ({}): {}", error, description);
 }
 
+/**
+ * @brief GLFW 帧缓冲大小回调函数
+ * @param window 窗口
+ * @param width 宽度
+ * @param height 高度
+ */
 void OpenGLRHI::glfwFramebufferSizeCallback(GLFWwindow* window, int width, int height) {
     OpenGLRHI* rhi = static_cast<OpenGLRHI*>(glfwGetWindowUserPointer(window));
     if (rhi) {
@@ -25,6 +42,10 @@ void OpenGLRHI::glfwFramebufferSizeCallback(GLFWwindow* window, int width, int h
     }
 }
 
+/**
+ * @brief 检查 OpenGL 错误
+ * @param context 上下文
+ */
 void OpenGLRHI::checkGLError(const char* context) {
     GLenum error;
     while ((error = glGetError()) != GL_NO_ERROR) {
@@ -32,6 +53,11 @@ void OpenGLRHI::checkGLError(const char* context) {
     }
 }
 
+/**
+ * @brief 初始化 OpenGL RHI
+ * @param config 配置
+ * @return 是否成功
+ */
 bool OpenGLRHI::initialize(const RHIConfig& config) {
     if (m_initialized) {
         NVE_RENDER_WARN("OpenGLRHI already initialized!");
@@ -114,6 +140,9 @@ bool OpenGLRHI::initialize(const RHIConfig& config) {
     return true;
 }
 
+/**
+ * @brief 关闭 OpenGL RHI
+ */
 void OpenGLRHI::shutdown() {
     if (!m_initialized) {
         return;
@@ -158,6 +187,9 @@ void OpenGLRHI::shutdown() {
     NVE_RENDER_INFO("OpenGL RHI shut down successfully!");
 }
 
+/**
+ * @brief 开始帧
+ */
 void OpenGLRHI::beginFrame() {
     glfwPollEvents();
 
@@ -171,6 +203,9 @@ void OpenGLRHI::beginFrame() {
     glEnable(GL_DEPTH_TEST);
 }
 
+/**
+ * @brief 结束帧
+ */
 void OpenGLRHI::endFrame() {
     // Render ImGui
     renderImGui();
@@ -179,18 +214,34 @@ void OpenGLRHI::endFrame() {
     checkGLError("endFrame");
 }
 
+/**
+ * @brief 检查窗口是否应该关闭
+ * @return 是否应该关闭
+ */
 bool OpenGLRHI::shouldClose() {
     return glfwWindowShouldClose(m_window);
 }
 
+/**
+ * @brief 轮询事件
+ */
 void OpenGLRHI::pollEvents() {
     glfwPollEvents();
 }
 
+/**
+ * @brief 设置清除颜色
+ * @param color 清除颜色
+ */
 void OpenGLRHI::setClearColor(const glm::vec4& color) {
     m_clearColor = color;
 }
 
+/**
+ * @brief 创建缓冲
+ * @param desc 缓冲描述
+ * @return 缓冲
+ */
 Result<Buffer, RHIError> OpenGLRHI::createBuffer(const BufferDesc& desc) {
     Buffer buffer;
     buffer.type = desc.type;
@@ -220,6 +271,10 @@ Result<Buffer, RHIError> OpenGLRHI::createBuffer(const BufferDesc& desc) {
     return buffer;
 }
 
+/**
+ * @brief 销毁缓冲
+ * @param buffer 缓冲
+ */
 void OpenGLRHI::destroyBuffer(Buffer& buffer) {
     auto it = m_bufferMap.find(buffer.handle);
     if (it != m_bufferMap.end()) {
@@ -229,6 +284,13 @@ void OpenGLRHI::destroyBuffer(Buffer& buffer) {
     buffer.handle = 0;
 }
 
+/**
+ * @brief 更新缓冲
+ * @param buffer 缓冲
+ * @param data 数据
+ * @param size 大小
+ * @param offset 偏移
+ */
 void OpenGLRHI::updateBuffer(Buffer& buffer, const void* data, usize size, usize offset) {
     auto it = m_bufferMap.find(buffer.handle);
     if (it != m_bufferMap.end()) {
@@ -247,6 +309,11 @@ void OpenGLRHI::updateBuffer(Buffer& buffer, const void* data, usize size, usize
     checkGLError("updateBuffer");
 }
 
+/**
+ * @brief 创建着色器
+ * @param desc 着色器描述
+ * @return 着色器
+ */
 Result<Shader, RHIError> OpenGLRHI::createShader(const ShaderDesc& desc) {
     Shader shader;
     shader.type = desc.type;
@@ -282,6 +349,10 @@ Result<Shader, RHIError> OpenGLRHI::createShader(const ShaderDesc& desc) {
     return shader;
 }
 
+/**
+ * @brief 销毁着色器
+ * @param shader 着色器
+ */
 void OpenGLRHI::destroyShader(Shader& shader) {
     auto it = m_shaderMap.find(shader.handle);
     if (it != m_shaderMap.end()) {
@@ -291,6 +362,11 @@ void OpenGLRHI::destroyShader(Shader& shader) {
     shader.handle = 0;
 }
 
+/**
+ * @brief 创建管道
+ * @param desc 管道描述
+ * @return 管道
+ */
 Result<Pipeline, RHIError> OpenGLRHI::createPipeline(const PipelineDesc& desc) {
     Pipeline pipeline;
     pipeline.handle = m_nextHandle++;
@@ -350,6 +426,10 @@ Result<Pipeline, RHIError> OpenGLRHI::createPipeline(const PipelineDesc& desc) {
     return pipeline;
 }
 
+/**
+ * @brief 销毁管道
+ * @param pipeline 管道
+ */
 void OpenGLRHI::destroyPipeline(Pipeline& pipeline) {
     auto it = m_pipelineMap.find(pipeline.handle);
     if (it != m_pipelineMap.end()) {
@@ -359,6 +439,10 @@ void OpenGLRHI::destroyPipeline(Pipeline& pipeline) {
     pipeline.handle = 0;
 }
 
+/**
+ * @brief 绑定管道
+ * @param pipeline 管道
+ */
 void OpenGLRHI::bindPipeline(Pipeline& pipeline) {
     auto it = m_pipelineMap.find(pipeline.handle);
     if (it != m_pipelineMap.end()) {
@@ -368,6 +452,11 @@ void OpenGLRHI::bindPipeline(Pipeline& pipeline) {
     checkGLError("bindPipeline");
 }
 
+/**
+ * @brief 设置矩阵 uniform
+ * @param name 名称
+ * @param matrix 矩阵
+ */
 void OpenGLRHI::setUniform(const String& name, const glm::mat4& matrix) {
     if (m_currentProgram) {
         GLint location = glGetUniformLocation(m_currentProgram, name.c_str());
@@ -375,6 +464,11 @@ void OpenGLRHI::setUniform(const String& name, const glm::mat4& matrix) {
     }
 }
 
+/**
+ * @brief 设置 vec4 uniform
+ * @param name 名称
+ * @param vec 向量
+ */
 void OpenGLRHI::setUniform(const String& name, const glm::vec4& vec) {
     if (m_currentProgram) {
         GLint location = glGetUniformLocation(m_currentProgram, name.c_str());
@@ -382,6 +476,11 @@ void OpenGLRHI::setUniform(const String& name, const glm::vec4& vec) {
     }
 }
 
+/**
+ * @brief 设置 float uniform
+ * @param name 名称
+ * @param value 值
+ */
 void OpenGLRHI::setUniform(const String& name, f32 value) {
     if (m_currentProgram) {
         GLint location = glGetUniformLocation(m_currentProgram, name.c_str());
@@ -389,6 +488,11 @@ void OpenGLRHI::setUniform(const String& name, f32 value) {
     }
 }
 
+/**
+ * @brief 设置 int uniform
+ * @param name 名称
+ * @param value 值
+ */
 void OpenGLRHI::setUniform(const String& name, i32 value) {
     if (m_currentProgram) {
         GLint location = glGetUniformLocation(m_currentProgram, name.c_str());
@@ -396,6 +500,11 @@ void OpenGLRHI::setUniform(const String& name, i32 value) {
     }
 }
 
+/**
+ * @brief 设置 vec3 uniform
+ * @param name 名称
+ * @param vec 向量
+ */
 void OpenGLRHI::setUniform(const String& name, const glm::vec3& vec) {
     if (m_currentProgram) {
         GLint location = glGetUniformLocation(m_currentProgram, name.c_str());
@@ -403,6 +512,10 @@ void OpenGLRHI::setUniform(const String& name, const glm::vec3& vec) {
     }
 }
 
+/**
+ * @brief 绑定顶点缓冲
+ * @param buffer 缓冲
+ */
 void OpenGLRHI::bindVertexBuffer(Buffer& buffer) {
     auto it = m_bufferMap.find(buffer.handle);
     if (it != m_bufferMap.end()) {
@@ -423,6 +536,10 @@ void OpenGLRHI::bindVertexBuffer(Buffer& buffer) {
     checkGLError("bindVertexBuffer");
 }
 
+/**
+ * @brief 绑定索引缓冲
+ * @param buffer 缓冲
+ */
 void OpenGLRHI::bindIndexBuffer(Buffer& buffer) {
     auto it = m_bufferMap.find(buffer.handle);
     if (it != m_bufferMap.end()) {
@@ -431,6 +548,10 @@ void OpenGLRHI::bindIndexBuffer(Buffer& buffer) {
     checkGLError("bindIndexBuffer");
 }
 
+/**
+ * @brief 绘制索引
+ * @param cmd 绘制命令
+ */
 void OpenGLRHI::drawIndexed(const DrawIndexedCommand& cmd) {
     glDrawElementsInstancedBaseVertexBaseInstance(
         GL_TRIANGLES,
@@ -444,6 +565,12 @@ void OpenGLRHI::drawIndexed(const DrawIndexedCommand& cmd) {
     checkGLError("drawIndexed");
 }
 
+/**
+ * @brief 间接绘制索引
+ * @param indirectBuffer 间接缓冲
+ * @param drawCount 绘制数量
+ * @param stride 步长
+ */
 void OpenGLRHI::drawIndexedIndirect(Buffer& indirectBuffer, u32 drawCount, u32 stride) {
     auto it = m_bufferMap.find(indirectBuffer.handle);
     if (it != m_bufferMap.end()) {
@@ -459,6 +586,9 @@ void OpenGLRHI::drawIndexedIndirect(Buffer& indirectBuffer, u32 drawCount, u32 s
     checkGLError("drawIndexedIndirect");
 }
 
+/**
+ * @brief 渲染 ImGui
+ */
 void OpenGLRHI::renderImGui() {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

@@ -3,6 +3,12 @@
 
 namespace nve::game {
 
+/**
+ * @brief 更新相机系统
+ * @param deltaTime 时间步长
+ * @param entityManager 实体管理器
+ * @param componentManager 组件管理器
+ */
 void CameraSystem::updateImpl(float deltaTime, ecs::EntityManager& entityManager, ecs::ComponentManager& componentManager) {
     for (u32 index = 0; index < entityManager.getAliveEntityCount() * 2; index++) {
         ecs::Entity entity = static_cast<ecs::Entity>(index);
@@ -18,6 +24,12 @@ void CameraSystem::updateImpl(float deltaTime, ecs::EntityManager& entityManager
     }
 }
 
+/**
+ * @brief 处理输入
+ * @param deltaTime 时间步长
+ * @param transform 变换组件
+ * @param camera 相机组件
+ */
 void CameraSystem::processInput(float deltaTime, ecs::TransformComponent& transform, ecs::CameraComponent& camera) {
     auto& input = input::InputManager::getInstance();
     
@@ -47,6 +59,10 @@ void CameraSystem::processInput(float deltaTime, ecs::TransformComponent& transf
     }
 }
 
+/**
+ * @brief 处理鼠标移动
+ * @param camera 相机组件
+ */
 void CameraSystem::processMouseMovement(ecs::CameraComponent& camera) {
     auto& input = input::InputManager::getInstance();
     

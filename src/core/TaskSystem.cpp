@@ -3,11 +3,19 @@
 
 namespace nve {
 
+/**
+ * @brief 获取 TaskSystem 单例实例
+ * @return TaskSystem 引用
+ */
 TaskSystem& TaskSystem::getInstance() {
     static TaskSystem instance;
     return instance;
 }
 
+/**
+ * @brief 初始化任务系统
+ * @param threadCount 线程数量
+ */
 void TaskSystem::initialize(u32 threadCount) {
     if (m_running.load(std::memory_order_acquire)) {
         NVE_CORE_WARN("TaskSystem already initialized!");
@@ -31,6 +39,9 @@ void TaskSystem::initialize(u32 threadCount) {
     NVE_CORE_INFO("TaskSystem initialized successfully");
 }
 
+/**
+ * @brief 关闭任务系统
+ */
 void TaskSystem::shutdown() {
     if (!m_running.load(std::memory_order_acquire)) {
         NVE_CORE_WARN("TaskSystem already shut down!");
@@ -58,6 +69,9 @@ void TaskSystem::shutdown() {
     NVE_CORE_INFO("TaskSystem shut down successfully");
 }
 
+/**
+ * @brief 等待所有任务完成
+ */
 void TaskSystem::waitForAllTasks() {
     std::unique_lock<std::mutex> lock(m_allTasksDoneMutex);
     m_allTasksDoneCondition.wait(lock, [this]() {
@@ -65,6 +79,9 @@ void TaskSystem::waitForAllTasks() {
     });
 }
 
+/**
+ * @brief 工作线程函数
+ */
 void TaskSystem::workerThread() {
     while (true) {
         std::function<void()> task;

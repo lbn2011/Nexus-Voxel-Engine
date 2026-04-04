@@ -5,6 +5,10 @@ namespace nve {
 
 namespace renderer {
 
+/**
+ * @brief LOD 系统构造函数
+ * @param maxLOD 最大 LOD 层级
+ */
 LODSystem::LODSystem(int maxLOD) : maxLOD(maxLOD) {
     // 默认 LOD 层级
     addLODLevel(0, 0.0f, 1.0f);      // 最高细节
@@ -13,10 +17,21 @@ LODSystem::LODSystem(int maxLOD) : maxLOD(maxLOD) {
     addLODLevel(3, 64.0f, 0.125f);   // 最低细节
 }
 
+/**
+ * @brief 添加 LOD 层级
+ * @param level LOD 层级
+ * @param distance 触发距离
+ * @param resolution 分辨率比例
+ */
 void LODSystem::addLODLevel(int level, float distance, float resolution) {
     lodLevels.emplace_back(level, distance, resolution);
 }
 
+/**
+ * @brief 根据距离获取对应的 LOD 层级
+ * @param distance 距离
+ * @return LOD 层级
+ */
 int LODSystem::getLODForDistance(float distance) const {
     for (int i = lodLevels.size() - 1; i >= 0; --i) {
         if (distance >= lodLevels[i].distance) {
@@ -26,6 +41,11 @@ int LODSystem::getLODForDistance(float distance) const {
     return 0;
 }
 
+/**
+ * @brief 获取指定 LOD 层级的触发距离
+ * @param lod LOD 层级
+ * @return 触发距离
+ */
 float LODSystem::getLODDistance(int lod) const {
     for (const auto& level : lodLevels) {
         if (level.level == lod) {
@@ -35,6 +55,11 @@ float LODSystem::getLODDistance(int lod) const {
     return 0.0f;
 }
 
+/**
+ * @brief 获取指定 LOD 层级的分辨率比例
+ * @param lod LOD 层级
+ * @return 分辨率比例
+ */
 float LODSystem::getLODResolution(int lod) const {
     for (const auto& level : lodLevels) {
         if (level.level == lod) {
@@ -44,6 +69,12 @@ float LODSystem::getLODResolution(int lod) const {
     return 1.0f;
 }
 
+/**
+ * @brief 更新区块的 LOD 数据
+ * @param chunkPos 区块位置
+ * @param section 区块数据
+ * @param cameraPos 相机位置
+ */
 void LODSystem::updateChunkLOD(const glm::ivec2& chunkPos, const ChunkSection& section, const glm::vec3& cameraPos) {
     ChunkLODData& lodData = chunkLODMap[chunkPos];
     
@@ -71,6 +102,12 @@ void LODSystem::updateChunkLOD(const glm::ivec2& chunkPos, const ChunkSection& s
     }
 }
 
+/**
+ * @brief 获取区块的 LOD 网格
+ * @param chunkPos 区块位置
+ * @param lod LOD 层级
+ * @return 网格数据
+ */
 const MeshData& LODSystem::getChunkMesh(const glm::ivec2& chunkPos, int lod) const {
     auto it = chunkLODMap.find(chunkPos);
     if (it != chunkLODMap.end()) {
@@ -85,18 +122,33 @@ const MeshData& LODSystem::getChunkMesh(const glm::ivec2& chunkPos, int lod) con
     return emptyMesh;
 }
 
+/**
+ * @brief 获取最大 LOD 层级
+ * @return 最大 LOD 层级
+ */
 int LODSystem::getMaxLOD() const {
     return maxLOD;
 }
 
+/**
+ * @brief 获取所有 LOD 层级
+ * @return LOD 层级列表
+ */
 const std::vector<LODSystem::LODLevel>& LODSystem::getLODLevels() const {
     return lodLevels;
 }
 
+/**
+ * @brief 清除指定区块的 LOD 数据
+ * @param chunkPos 区块位置
+ */
 void LODSystem::clearChunkLOD(const glm::ivec2& chunkPos) {
     chunkLODMap.erase(chunkPos);
 }
 
+/**
+ * @brief 清除所有区块的 LOD 数据
+ */
 void LODSystem::clearAllChunkLOD() {
     chunkLODMap.clear();
 }

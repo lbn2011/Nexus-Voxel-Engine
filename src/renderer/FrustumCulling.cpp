@@ -3,6 +3,10 @@
 
 namespace nve::renderer {
 
+/**
+ * @brief 更新视锥体
+ * @param viewProjection 视图投影矩阵
+ */
 void Frustum::update(const glm::mat4& viewProjection) {
     glm::mat4 matrix = glm::transpose(viewProjection);
     
@@ -41,10 +45,21 @@ void Frustum::update(const glm::mat4& viewProjection) {
     }
 }
 
+/**
+ * @brief 检查 AABB 是否在视锥体内
+ * @param box AABB 包围盒
+ * @return 是否可见
+ */
 bool Frustum::isBoxVisible(const AABB& box) const {
     return isBoxVisible(box.min, box.max);
 }
 
+/**
+ * @brief 检查最小最大点是否在视锥体内
+ * @param min 最小点
+ * @param max 最大点
+ * @return 是否可见
+ */
 bool Frustum::isBoxVisible(const glm::vec3& min, const glm::vec3& max) const {
     for (int i = 0; i < 6; i++) {
         glm::vec3 positiveVertex = min;
@@ -62,6 +77,11 @@ bool Frustum::isBoxVisible(const glm::vec3& min, const glm::vec3& max) const {
     return true;
 }
 
+/**
+ * @brief 检查点是否在视锥体内
+ * @param point 点坐标
+ * @return 是否可见
+ */
 bool Frustum::isPointVisible(const glm::vec3& point) const {
     for (int i = 0; i < 6; i++) {
         float distance = m_planes[i].getSignedDistanceToPoint(point);

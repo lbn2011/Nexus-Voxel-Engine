@@ -8,11 +8,18 @@
 
 namespace nve {
 
+/**
+ * @brief 获取 LogManager 单例实例
+ * @return LogManager 引用
+ */
 LogManager& LogManager::getInstance() {
     static LogManager instance;
     return instance;
 }
 
+/**
+ * @brief 初始化日志系统
+ */
 void LogManager::initialize() {
     // 创建 logs 目录
     std::filesystem::create_directories("logs");
@@ -66,6 +73,9 @@ void LogManager::initialize() {
     NVE_CORE_INFO("Log file: {}", logFileName);
 }
 
+/**
+ * @brief 关闭日志系统
+ */
 void LogManager::shutdown() {
     NVE_CORE_INFO("Shutting down LogManager...");
     

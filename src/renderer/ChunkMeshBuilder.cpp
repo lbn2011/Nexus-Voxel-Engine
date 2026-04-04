@@ -3,6 +3,11 @@
 
 namespace nve::renderer {
 
+/**
+ * @brief 构建区块网格
+ * @param section 区块
+ * @return 区块网格
+ */
 ChunkMesh ChunkMeshBuilder::buildMesh(const world::ChunkSection& section) {
     ChunkMesh mesh;
     
@@ -59,6 +64,15 @@ ChunkMesh ChunkMeshBuilder::buildMesh(const world::ChunkSection& section) {
     return mesh;
 }
 
+/**
+ * @brief 添加面到网格
+ * @param mesh 网格
+ * @param x X 坐标
+ * @param y Y 坐标
+ * @param z Z 坐标
+ * @param face 面
+ * @param color 颜色
+ */
 void ChunkMeshBuilder::addFace(ChunkMesh& mesh, u8 x, u8 y, u8 z, BlockFace face, const glm::vec3& color) {
     u32 startIndex = static_cast<u32>(mesh.vertices.size());
     

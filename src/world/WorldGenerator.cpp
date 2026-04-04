@@ -3,6 +3,9 @@
 
 namespace nve::world {
 
+/**
+ * @brief WorldGenerator 构造函数
+ */
 WorldGenerator::WorldGenerator() {
     m_heightNoise = FastNoise::New<FastNoise::Simplex>();
     m_fractalNoise = FastNoise::New<FastNoise::FractalFBm>();
@@ -15,11 +18,22 @@ WorldGenerator::WorldGenerator() {
     NVE_CORE_INFO("WorldGenerator initialized");
 }
 
+/**
+ * @brief 设置种子
+ * @param seed 种子
+ */
 void WorldGenerator::setSeed(i32 seed) {
     m_seed = seed;
     NVE_CORE_INFO("WorldGenerator seed set to {}", seed);
 }
 
+/**
+ * @brief 生成区块分段
+ * @param section 区块分段
+ * @param chunkX 区块 X 坐标
+ * @param chunkY 区块 Y 坐标
+ * @param chunkZ 区块 Z 坐标
+ */
 void WorldGenerator::generateSection(ChunkSection& section, i32 chunkX, i32 chunkY, i32 chunkZ) {
     i32 baseX = chunkX * ChunkSection::SIZE_X;
     i32 baseY = chunkY * ChunkSection::SIZE_Y;
