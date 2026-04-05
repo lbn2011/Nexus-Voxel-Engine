@@ -18,6 +18,16 @@ bool ConfigManager::initialize(const std::filesystem::path& configPath) {
             NVE_CORE_WARN("Config file not found: {}", m_configPath.string());
             NVE_CORE_INFO("Creating default config file");
             
+            // 根据构建类型设置默认调试UI值
+            bool defaultDebugUI = true;
+            #ifdef NDEBUG
+                // Release 构建
+                defaultDebugUI = false;
+            #else
+                // Debug 构建
+                defaultDebugUI = true;
+            #endif
+            
             // 创建默认配置
             toml::value defaultConfig = toml::table({
                 { "window", toml::table({
@@ -45,7 +55,7 @@ bool ConfigManager::initialize(const std::filesystem::path& configPath) {
                     { "view_distance", 2 }
                 })},
                 { "game", toml::table({
-                    { "debug_ui", true },
+                    { "debug_ui", defaultDebugUI },
                     { "selected_block_id", 3 }
                 })}
             });

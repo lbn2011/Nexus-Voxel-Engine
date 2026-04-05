@@ -193,7 +193,11 @@ int main(int argc, char* argv[]) {
         u8 selectedBlockId = static_cast<u8>(config.getInt("game.selected_block_id", 3)); // Grass block
         auto lastTime = std::chrono::high_resolution_clock::now();
         int frameCount = 0;
+        int tickCount = 0;
         auto lastFpsUpdate = std::chrono::high_resolution_clock::now();
+        auto lastTickUpdate = std::chrono::high_resolution_clock::now();
+        float fps = 0.0f;
+        float tps = 0.0f;
 
         while (!rhi.shouldClose()) {
             auto currentTime = std::chrono::high_resolution_clock::now();
@@ -201,11 +205,21 @@ int main(int argc, char* argv[]) {
             lastTime = currentTime;
 
             frameCount++;
+            tickCount++;
+            
+            // 更新FPS
             if (std::chrono::duration<float>(currentTime - lastFpsUpdate).count() >= 1.0f) {
-                float fps = frameCount / std::chrono::duration<float>(currentTime - lastFpsUpdate).count();
-                NVE_CORE_INFO("FPS: {:.1f}, Delta Time: {:.3f}ms", fps, deltaTime * 1000.0f);
+                fps = frameCount / std::chrono::duration<float>(currentTime - lastFpsUpdate).count();
+                NVE_CORE_INFO("FPS: {:.1f}, TPS: {:.1f}, Delta Time: {:.3f}ms", fps, tps, deltaTime * 1000.0f);
                 frameCount = 0;
                 lastFpsUpdate = currentTime;
+            }
+            
+            // 更新TPS
+            if (std::chrono::duration<float>(currentTime - lastTickUpdate).count() >= 1.0f) {
+                tps = tickCount / std::chrono::duration<float>(currentTime - lastTickUpdate).count();
+                tickCount = 0;
+                lastTickUpdate = currentTime;
             }
 
             inputManager.update();
@@ -273,6 +287,7 @@ int main(int argc, char* argv[]) {
             renderManager.setUniform("uLightColor", glm::vec3(1.0f, 1.0f, 0.95f));
             renderManager.setUniform("uProjection", projection);
             renderManager.setUniform("uView", view);
+            renderManager.setUniform("uModel", glm::mat4(1.0f)); // 单位矩阵
 
             // 批处理渲染
             std::vector<renderer::BlockVertex> batchVertices;
@@ -299,11 +314,19 @@ int main(int argc, char* argv[]) {
                 ImGui::BulletText("World Generation (FastNoise2)");
                 ImGui::BulletText("Block Interaction");
                 ImGui::Separator();
-                ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+                ImGui::Text("Performance:");
+                ImGui::Text("FPS: %.1f", fps);
+                ImGui::Text("TPS: %.1f", tps);
+                ImGui::Text("Delta Time: %.3fms", deltaTime * 1000.0f);
+                ImGui::Separator();
+                ImGui::Text("Player:");
                 ImGui::Text("Position: (%.1f, %.1f, %.1f)", cameraPos.x, cameraPos.y, cameraPos.z);
                 ImGui::Text("Looking at: (%.1f, %.1f, %.1f)", cameraForward.x, cameraForward.y, cameraForward.z);
+                ImGui::Separator();
+                ImGui::Text("World:");
                 ImGui::Text("Rendered Chunks: %d", renderedChunks);
                 ImGui::Text("Loaded Chunks: %zu", chunkManager.getLoadedChunksCount());
+                ImGui::Text("View Distance: 2");
                 ImGui::Separator();
                 ImGui::Text("Controls:");
                 ImGui::BulletText("WASD - Move");
