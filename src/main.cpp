@@ -2,6 +2,7 @@
 #include "core/TaskSystem.hpp"
 #include "core/Registry.hpp"
 #include "core/Utilities.hpp"
+#include "core/ConfigManager.hpp"
 #include "rhi/OpenGLRHI.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
@@ -129,6 +130,11 @@ int main() {
     NVE_CORE_INFO("========================================");
     NVE_CORE_INFO("Engine starting (Phase 2)...");
 
+    // 初始化配置管理器
+    if (!ConfigManager::getInstance().initialize()) {
+        NVE_CORE_ERROR("Failed to initialize ConfigManager, using default values");
+    }
+
     TaskSystem::getInstance().initialize();
 
     Registry<BlockDef> blockRegistry;
@@ -139,15 +145,16 @@ int main() {
     blockRegistry.registerResource(ResourceID("nve", "sand"), BlockDef("Sand", glm::vec3(0.9f, 0.85f, 0.6f)));
     NVE_CORE_INFO("Registry system: Registered {} blocks", blockRegistry.size());
 
-    // 窗口配置常量
-    constexpr i32 WINDOW_WIDTH = 1280;
-    constexpr i32 WINDOW_HEIGHT = 720;
-    constexpr const char* WINDOW_TITLE = "Nexus Voxel Engine - Phase 2";
+    // 窗口配置
+    auto& config = ConfigManager::getInstance();
+    i32 windowWidth = config.getInt("window.width", 1280);
+    i32 windowHeight = config.getInt("window.height", 720);
+    String windowTitle = config.getString("window.title", "Nexus Voxel Engine - Phase 2");
 
     RHIConfig rhiConfig;
-    rhiConfig.windowWidth = WINDOW_WIDTH;
-    rhiConfig.windowHeight = WINDOW_HEIGHT;
-    rhiConfig.windowTitle = WINDOW_TITLE;
+    rhiConfig.windowWidth = windowWidth;
+    rhiConfig.windowHeight = windowHeight;
+    rhiConfig.windowTitle = windowTitle;
 
     OpenGLRHI rhi;
     auto& inputManager = input::InputManager::getInstance();
@@ -186,55 +193,59 @@ int main() {
         componentManager.registerComponent<ecs::AABBComponent>();
         componentManager.registerComponent<ecs::NameComponent>();
 
-        // 玩家配置常量
-        constexpr glm::vec3 PLAYER_SPAWN_POSITION = glm::vec3(0.0f, 20.0f, 0.0f);
-        constexpr float CAMERA_INITIAL_PITCH = -45.0f; // Look down at the ground
-        constexpr float CAMERA_MOVEMENT_SPEED = 10.0f;
-        constexpr float CAMERA_MOUSE_SENSITIVITY = 0.002f;
-        constexpr const char* PLAYER_NAME = "Player";
+        // 玩家配置
+        glm::vec3 playerSpawnPosition = glm::vec3(
+            config.getFloat("player.spawn.x", 0.0f),
+            config.getFloat("player.spawn.y", 20.0f),
+            config.getFloat("player.spawn.z", 0.0f)
+        );
+        float cameraInitialPitch = config.getFloat("camera.initial_pitch", -45.0f); // Look down at the ground
+        float cameraMovementSpeed = config.getFloat("camera.movement_speed", 10.0f);
+        float cameraMouseSensitivity = config.getFloat("camera.mouse_sensitivity", 0.002f);
+        String playerName = config.getString("player.name", "Player");
 
         ecs::Entity playerEntity = entityManager.createEntity();
-        componentManager.addComponent(playerEntity, ecs::TransformComponent(PLAYER_SPAWN_POSITION));
+        componentManager.addComponent(playerEntity, ecs::TransformComponent(playerSpawnPosition));
         auto cameraComp = ecs::CameraComponent();
-        cameraComp.pitch = CAMERA_INITIAL_PITCH;
+        cameraComp.pitch = cameraInitialPitch;
         cameraComp.updateVectors();
         componentManager.addComponent(playerEntity, cameraComp);
-        componentManager.addComponent(playerEntity, ecs::NameComponent(PLAYER_NAME));
+        componentManager.addComponent(playerEntity, ecs::NameComponent(playerName));
 
         systemManager.registerSystem<nve::game::CameraSystem>();
         auto cameraSystem = systemManager.getSystem<nve::game::CameraSystem>();
         if (cameraSystem) {
-            cameraSystem->setMovementSpeed(CAMERA_MOVEMENT_SPEED);
-            cameraSystem->setMouseSensitivity(CAMERA_MOUSE_SENSITIVITY);
+            cameraSystem->setMovementSpeed(cameraMovementSpeed);
+            cameraSystem->setMouseSensitivity(cameraMouseSensitivity);
         }
 
         inputManager.initialize(static_cast<GLFWwindow*>(rhi.getNativeWindow()));
 
         World world;
         WorldGenerator worldGenerator;
-        // 世界生成常量
-        constexpr u64 WORLD_SEED = 12345;
-        worldGenerator.setSeed(WORLD_SEED);
+        // 世界生成配置
+        u64 worldSeed = config.getInt("world.seed", 12345);
+        worldGenerator.setSeed(worldSeed);
 
         renderer::ChunkMeshBuilder meshBuilder;
         renderer::Frustum frustum;
         nve::game::BlockInteraction blockInteraction;
 
-        // 区块配置常量
-        constexpr i32 VIEW_DISTANCE = 2;
-        // 计算缓存容量：(2 * VIEW_DISTANCE + 1)^2 * 2 (每个区块两个缓冲区：顶点和索引)
-        const size_t cacheCapacity = (2 * VIEW_DISTANCE + 1) * (2 * VIEW_DISTANCE + 1) * 2;
+        // 区块配置
+        i32 viewDistance = config.getInt("render.view_distance", 2);
+        // 计算缓存容量：(2 * viewDistance + 1)^2 * 2 (每个区块两个缓冲区：顶点和索引)
+        const size_t cacheCapacity = (2 * viewDistance + 1) * (2 * viewDistance + 1) * 2;
         LRUCache<i64, std::pair<Buffer, Buffer>> chunkBuffers(cacheCapacity);
         std::unordered_map<i64, u32> chunkIndexCounts;
         std::unordered_map<i64, std::unique_ptr<ChunkTaskData>> chunkTaskDataMap;
         std::mutex chunkTaskDataMutex;
 
         NVE_CORE_INFO("Initialized LRU cache with capacity: {}", cacheCapacity);
-        NVE_CORE_INFO("Starting world generation with view distance {}", VIEW_DISTANCE);
+        NVE_CORE_INFO("Starting world generation with view distance {}", viewDistance);
         std::vector<std::future<void>> initialGenerationFutures;
         
-        for (i32 x = -VIEW_DISTANCE; x <= VIEW_DISTANCE; x++) {
-            for (i32 z = -VIEW_DISTANCE; z <= VIEW_DISTANCE; z++) {
+        for (i32 x = -viewDistance; x <= viewDistance; x++) {
+            for (i32 z = -viewDistance; z <= viewDistance; z++) {
                 NVE_CORE_INFO("Loading chunk ({}, {})", x, z);
                 Chunk* chunk = world.loadChunk(x, z);
                 
@@ -257,12 +268,9 @@ int main() {
         }
         NVE_CORE_INFO("World generated!");
 
-        // 游戏配置常量
-        constexpr bool DEFAULT_DEBUG_UI = true;
-        constexpr u8 DEFAULT_SELECTED_BLOCK_ID = 3; // Grass block
-
-        bool showDebugUI = DEFAULT_DEBUG_UI;
-        u8 selectedBlockId = DEFAULT_SELECTED_BLOCK_ID;
+        // 游戏配置
+        bool showDebugUI = config.getBool("game.debug_ui", true);
+        u8 selectedBlockId = static_cast<u8>(config.getInt("game.selected_block_id", 3)); // Grass block
         auto lastTime = std::chrono::high_resolution_clock::now();
         int frameCount = 0;
         auto lastFpsUpdate = std::chrono::high_resolution_clock::now();
@@ -309,8 +317,8 @@ int main() {
             i32 playerChunkX = static_cast<i32>(cameraPos.x) >> 4;
             i32 playerChunkZ = static_cast<i32>(cameraPos.z) >> 4;
 
-            for (i32 x = playerChunkX - VIEW_DISTANCE; x <= playerChunkX + VIEW_DISTANCE; x++) {
-                for (i32 z = playerChunkZ - VIEW_DISTANCE; z <= playerChunkZ + VIEW_DISTANCE; z++) {
+            for (i32 x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
+                for (i32 z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
                     i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
                     Chunk* chunk = world.getChunk(x, z);
                     
@@ -431,8 +439,8 @@ int main() {
             rhi.setUniform("uView", view);
 
             int renderedChunks = 0;
-            for (i32 x = playerChunkX - VIEW_DISTANCE; x <= playerChunkX + VIEW_DISTANCE; x++) {
-                for (i32 z = playerChunkZ - VIEW_DISTANCE; z <= playerChunkZ + VIEW_DISTANCE; z++) {
+            for (i32 x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
+                for (i32 z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
                     i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
                     Chunk* chunk = world.getChunk(x, z);
                     if (!chunk) continue;
@@ -549,6 +557,7 @@ int main() {
         rhi.destroyPipeline(pipeline);
         inputManager.shutdown();
         TaskSystem::getInstance().shutdown();
+        ConfigManager::getInstance().shutdown();
         rhi.shutdown();
         LogManager::getInstance().shutdown();
 
@@ -560,6 +569,7 @@ int main() {
         try {
             inputManager.shutdown();
             TaskSystem::getInstance().shutdown();
+            ConfigManager::getInstance().shutdown();
             rhi.shutdown();
         } catch (...) {
             // 忽略清理过程中的异常

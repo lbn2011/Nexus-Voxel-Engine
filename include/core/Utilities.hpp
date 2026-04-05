@@ -7,7 +7,7 @@
 
 namespace nve {
 
-String readFileToString(const String& filePath) {
+inline String readFileToString(const String& filePath) {
     std::ifstream file(filePath);
     
     if (!file.is_open()) {
