@@ -68,6 +68,36 @@ void World::unloadChunk(i32 chunkX, i32 chunkZ) {
 }
 
 /**
+ * @brief 卸载超出视距的区块
+ * @param playerChunkX 玩家所在区块 X 坐标
+ * @param playerChunkZ 玩家所在区块 Z 坐标
+ * @param viewDistance 视距
+ */
+void World::unloadDistantChunks(i32 playerChunkX, i32 playerChunkZ, i32 viewDistance) {
+    std::vector<ChunkKey> chunksToUnload;
+    
+    // 遍历所有加载的区块
+    for (const auto& [key, chunk] : m_chunks) {
+        i32 chunkX = key.x;
+        i32 chunkZ = key.z;
+        
+        // 计算区块与玩家的距离
+        i32 distanceX = std::abs(chunkX - playerChunkX);
+        i32 distanceZ = std::abs(chunkZ - playerChunkZ);
+        
+        // 如果距离超过视距，标记为卸载
+        if (distanceX > viewDistance || distanceZ > viewDistance) {
+            chunksToUnload.push_back(key);
+        }
+    }
+    
+    // 卸载标记的区块
+    for (const auto& key : chunksToUnload) {
+        unloadChunk(key.x, key.z);
+    }
+}
+
+/**
  * @brief 获取方块 ID
  * @param worldX 世界 X 坐标
  * @param worldY 世界 Y 坐标

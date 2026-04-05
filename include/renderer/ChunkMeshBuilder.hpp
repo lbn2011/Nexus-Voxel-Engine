@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.hpp"
+#include "core/MemoryPool.hpp"
 #include "world/ChunkSection.hpp"
 #include <vector>
 #include <glm/glm.hpp>

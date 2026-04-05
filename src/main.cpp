@@ -168,10 +168,22 @@ int main() {
         String fragmentShaderPath = (assetsDir / "voxel_pipeline.frag").string();
         
         NVE_CORE_INFO("Loading vertex shader from: {}", vertexShaderPath);
-        String vertexShaderSource = readFileToString(vertexShaderPath);
+        String vertexShaderSource;
+        try {
+            vertexShaderSource = readFileToString(vertexShaderPath);
+        } catch (const std::exception& e) {
+            NVE_CORE_ERROR("Failed to load vertex shader: {}", e.what());
+            throw std::runtime_error("Failed to load vertex shader!");
+        }
         
         NVE_CORE_INFO("Loading fragment shader from: {}", fragmentShaderPath);
-        String fragmentShaderSource = readFileToString(fragmentShaderPath);
+        String fragmentShaderSource;
+        try {
+            fragmentShaderSource = readFileToString(fragmentShaderPath);
+        } catch (const std::exception& e) {
+            NVE_CORE_ERROR("Failed to load fragment shader: {}", e.what());
+            throw std::runtime_error("Failed to load fragment shader!");
+        }
         
         PipelineDesc pipelineDesc;
         pipelineDesc.vertexShaderSource = vertexShaderSource;
@@ -317,6 +329,9 @@ int main() {
             i32 playerChunkX = static_cast<i32>(cameraPos.x) >> 4;
             i32 playerChunkZ = static_cast<i32>(cameraPos.z) >> 4;
 
+            // 卸载超出视距的区块
+            world.unloadDistantChunks(playerChunkX, playerChunkZ, viewDistance);
+
             for (i32 x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
                 for (i32 z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
                     i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
@@ -364,6 +379,27 @@ int main() {
                             chunkTaskDataMap[key] = std::make_unique<ChunkTaskData>(x, z, chunk);
                         }
                     }
+                }
+            }
+            
+            // 清理已卸载区块的任务数据
+            std::vector<i64> keysToRemove;
+            {
+                std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
+                for (const auto& [key, taskData] : chunkTaskDataMap) {
+                    i32 x = static_cast<i32>(key >> 32);
+                    i32 z = static_cast<i32>(key & 0xFFFFFFFF);
+                    Chunk* chunk = world.getChunk(x, z);
+                    if (!chunk) {
+                        keysToRemove.push_back(key);
+                    }
+                }
+                
+                for (i64 key : keysToRemove) {
+                    chunkTaskDataMap.erase(key);
+                    // 同时从缓存中移除
+                    chunkBuffers.remove(key);
+                    chunkIndexCounts.erase(key);
                 }
             }
             
@@ -438,7 +474,11 @@ int main() {
             rhi.setUniform("uProjection", projection);
             rhi.setUniform("uView", view);
 
+            // 批处理渲染
+            std::vector<renderer::BlockVertex> batchVertices;
+            std::vector<u32> batchIndices;
             int renderedChunks = 0;
+            
             for (i32 x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
                 for (i32 z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
                     i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
@@ -490,24 +530,62 @@ int main() {
                         // renderer::AABB chunkAABB{chunkMin, chunkMax};
                         
                         // if (frustum.isBoxVisible(chunkAABB)) {
-                        rhi.setUniform("uModel", glm::mat4(1.0f));
-                        rhi.bindVertexBuffer(bufferOpt->first);
-                        rhi.bindIndexBuffer(bufferOpt->second);
-
-                        DrawIndexedCommand cmd;
-                        cmd.indexCount = chunkIndexCounts[key];
-                        cmd.instanceCount = 1;
-                        cmd.firstIndex = 0;
-                        cmd.vertexOffset = 0;
-                        cmd.firstInstance = 0;
-                        rhi.drawIndexed(cmd);
-                        renderedChunks++;
+                        // 收集区块的渲染数据到批处理中
+                        auto taskDataIt = chunkTaskDataMap.find(key);
+                        if (taskDataIt != chunkTaskDataMap.end()) {
+                            auto& taskData = taskDataIt->second;
+                            std::lock_guard<std::mutex> lock(taskData->mutex);
+                            if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
+                                u32 vertexOffset = static_cast<u32>(batchVertices.size());
+                                batchVertices.insert(batchVertices.end(), taskData->combinedMesh.vertices.begin(), taskData->combinedMesh.vertices.end());
+                                for (u32 idx : taskData->combinedMesh.indices) {
+                                    batchIndices.push_back(idx + vertexOffset);
+                                }
+                                renderedChunks++;
+                            }
+                        }
                         // }
                     }
                 }
             }
 
-            NVE_CORE_DEBUG("Rendered {} chunks this frame", renderedChunks);
+            // 执行批处理渲染
+            if (!batchVertices.empty()) {
+                // 创建临时批处理缓冲区
+                BufferDesc vbDesc;
+                vbDesc.type = BufferType::Vertex;
+                vbDesc.size = batchVertices.size() * sizeof(renderer::BlockVertex);
+                vbDesc.data = batchVertices.data();
+                vbDesc.debugName = "batch_vb";
+                auto vbResult = rhi.createBuffer(vbDesc);
+
+                BufferDesc ibDesc;
+                ibDesc.type = BufferType::Index;
+                ibDesc.size = batchIndices.size() * sizeof(u32);
+                ibDesc.data = batchIndices.data();
+                ibDesc.debugName = "batch_ib";
+                auto ibResult = rhi.createBuffer(ibDesc);
+
+                if (vbResult && ibResult) {
+                    rhi.setUniform("uModel", glm::mat4(1.0f));
+                    rhi.bindVertexBuffer(*vbResult);
+                    rhi.bindIndexBuffer(*ibResult);
+
+                    DrawIndexedCommand cmd;
+                    cmd.indexCount = static_cast<u32>(batchIndices.size());
+                    cmd.instanceCount = 1;
+                    cmd.firstIndex = 0;
+                    cmd.vertexOffset = 0;
+                    cmd.firstInstance = 0;
+                    rhi.drawIndexed(cmd);
+
+                    // 销毁临时缓冲区
+                    rhi.destroyBuffer(*vbResult);
+                    rhi.destroyBuffer(*ibResult);
+                }
+            }
+
+            NVE_CORE_DEBUG("Rendered {} chunks this frame (batch rendering)", renderedChunks);
 
             if (showDebugUI) {
                 ImGui::Begin("Nexus Voxel Engine - Phase 2");

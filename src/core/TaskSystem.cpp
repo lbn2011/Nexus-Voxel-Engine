@@ -1,5 +1,6 @@
 #include "core/TaskSystem.hpp"
 #include "core/LogManager.hpp"
+#include <unordered_map>
 
 namespace nve {
 
@@ -64,7 +65,16 @@ void TaskSystem::shutdown() {
     }
 
     m_workers.clear();
-    m_tasks = std::queue<std::function<void()>>();
+    // 清空任务队列
+    while (!m_tasks.empty()) {
+        m_tasks.pop();
+    }
+
+    // 清空分组任务数量
+    {
+        std::lock_guard<std::mutex> lock(m_groupTaskCountsMutex);
+        m_groupTaskCounts.clear();
+    }
 
     NVE_CORE_INFO("TaskSystem shut down successfully");
 }
@@ -80,11 +90,39 @@ void TaskSystem::waitForAllTasks() {
 }
 
 /**
+ * @brief 等待指定分组的任务完成
+ * @param group 任务分组
+ */
+void TaskSystem::waitForGroupTasks(const String& group) {
+    while (true) {
+        u32 count = getGroupTaskCount(group);
+        if (count == 0) {
+            break;
+        }
+        std::this_thread::yield();
+    }
+}
+
+/**
+ * @brief 获取指定分组的任务数量
+ * @param group 任务分组
+ * @return 任务数量
+ */
+u32 TaskSystem::getGroupTaskCount(const String& group) const {
+    std::lock_guard<std::mutex> lock(m_groupTaskCountsMutex);
+    auto it = m_groupTaskCounts.find(group);
+    if (it != m_groupTaskCounts.end()) {
+        return it->second.load(std::memory_order_relaxed);
+    }
+    return 0;
+}
+
+/**
  * @brief 工作线程函数
  */
 void TaskSystem::workerThread() {
     while (true) {
-        std::function<void()> task;
+        Task task;
 
         {
             std::unique_lock<std::mutex> lock(m_queueMutex);
@@ -96,19 +134,29 @@ void TaskSystem::workerThread() {
                 return;
             }
 
-            task = std::move(m_tasks.front());
+            task = std::move(const_cast<Task&>(m_tasks.top()));
             m_tasks.pop();
         }
 
         try {
-            task();
+            task.func();
         } catch (const std::exception& e) {
             NVE_CORE_ERROR("Task threw an exception: {}", e.what());
         }
 
+        // 更新任务数量
         u32 remaining = m_taskCount.fetch_sub(1, std::memory_order_relaxed) - 1;
         if (remaining == 0) {
             m_allTasksDoneCondition.notify_all();
+        }
+
+        // 更新分组任务数量
+        {
+            std::lock_guard<std::mutex> lock(m_groupTaskCountsMutex);
+            auto it = m_groupTaskCounts.find(task.group);
+            if (it != m_groupTaskCounts.end()) {
+                it->second.fetch_sub(1, std::memory_order_relaxed);
+            }
         }
     }
 }

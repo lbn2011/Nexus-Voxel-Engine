@@ -13,6 +13,10 @@ ChunkMesh ChunkMeshBuilder::buildMesh(const world::ChunkSection& section) {
     
     u32 blockCounts[256] = {0};
     
+    // 预分配内存，减少内存分配次数
+    mesh.vertices.reserve(1024); // 预分配足够的顶点空间
+    mesh.indices.reserve(1536);  // 预分配足够的索引空间
+    
     for (u8 y = 0; y < world::ChunkSection::SIZE_Y; y++) {
         for (u8 z = 0; z < world::ChunkSection::SIZE_Z; z++) {
             for (u8 x = 0; x < world::ChunkSection::SIZE_X; x++) {

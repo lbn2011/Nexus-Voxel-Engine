@@ -51,13 +51,17 @@ bool ConfigManager::initialize(const std::filesystem::path& configPath) {
             });
             
             // 写入默认配置文件
-            std::ofstream configFile(m_configPath.string());
-            if (configFile.is_open()) {
-                configFile << defaultConfig << std::endl;
-                configFile.close();
-                NVE_CORE_INFO("Default config file created: {}", m_configPath.string());
-            } else {
-                NVE_CORE_ERROR("Failed to create default config file: {}", m_configPath.string());
+            try {
+                std::ofstream configFile(m_configPath.string());
+                if (configFile.is_open()) {
+                    configFile << defaultConfig << std::endl;
+                    configFile.close();
+                    NVE_CORE_INFO("Default config file created: {}", m_configPath.string());
+                } else {
+                    NVE_CORE_ERROR("Failed to create default config file: {}", m_configPath.string());
+                }
+            } catch (const std::exception& e) {
+                NVE_CORE_ERROR("Exception when creating default config file: {}", e.what());
             }
             
             m_config = defaultConfig;
@@ -139,11 +143,43 @@ T ConfigManager::getValue(const String& key, const T& defaultValue) {
 }
 
 i32 ConfigManager::getInt(const String& key, i32 defaultValue) {
-    return getValue(key, defaultValue);
+    i32 value = getValue(key, defaultValue);
+    
+    // 输入验证
+    if (key == "window.width" || key == "window.height") {
+        if (value <= 0) {
+            NVE_CORE_WARN("Invalid {} value: {}, using default: {}", key, value, defaultValue);
+            return defaultValue;
+        }
+    } else if (key == "render.view_distance") {
+        if (value < 1 || value > 10) {
+            NVE_CORE_WARN("Invalid {} value: {}, using default: {}", key, value, defaultValue);
+            return defaultValue;
+        }
+    } else if (key == "game.selected_block_id") {
+        if (value < 0 || value > 255) {
+            NVE_CORE_WARN("Invalid {} value: {}, using default: {}", key, value, defaultValue);
+            return defaultValue;
+        }
+    }
+    
+    return value;
 }
 
 float ConfigManager::getFloat(const String& key, float defaultValue) {
-    return getValue(key, defaultValue);
+    float value = getValue(key, defaultValue);
+    
+    // 输入验证
+    if (key == "camera.movement_speed" || key == "camera.mouse_sensitivity") {
+        if (value <= 0.0f) {
+            NVE_CORE_WARN("Invalid {} value: {}, using default: {}", key, value, defaultValue);
+            return defaultValue;
+        }
+    } else if (key == "player.spawn.x" || key == "player.spawn.y" || key == "player.spawn.z") {
+        // 位置值可以是任意浮点数，不需要验证
+    }
+    
+    return value;
 }
 
 bool ConfigManager::getBool(const String& key, bool defaultValue) {
@@ -151,7 +187,17 @@ bool ConfigManager::getBool(const String& key, bool defaultValue) {
 }
 
 String ConfigManager::getString(const String& key, const String& defaultValue) {
-    return getValue(key, defaultValue);
+    String value = getValue(key, defaultValue);
+    
+    // 输入验证
+    if (key == "window.title" || key == "player.name") {
+        if (value.empty()) {
+            NVE_CORE_WARN("Invalid {} value: empty string, using default: {}", key, defaultValue);
+            return defaultValue;
+        }
+    }
+    
+    return value;
 }
 
 bool ConfigManager::contains(const String& key) {
