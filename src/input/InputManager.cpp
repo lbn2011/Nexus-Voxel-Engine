@@ -1,6 +1,10 @@
 #include "input/InputManager.hpp"
 #include "core/LogManager.hpp"
 
+#ifdef NVE_PLATFORM_WINDOWS
+#include <Windows.h>
+#endif
+
 namespace nve::input {
 
 /**
@@ -25,6 +29,17 @@ void InputManager::initialize(GLFWwindow* window) {
     glfwSetMouseButtonCallback(window, mouseButtonCallback);
     glfwSetCursorPosCallback(window, cursorPosCallback);
     glfwSetScrollCallback(window, scrollCallback);
+    
+#ifdef NVE_PLATFORM_WINDOWS
+    // 设置默认输入法为英文
+    HKL hEnglishLayout = LoadKeyboardLayoutW(L"00000409", KLF_ACTIVATE);
+    if (hEnglishLayout) {
+        ActivateKeyboardLayout(hEnglishLayout, 0);
+        NVE_CORE_INFO("Set default input method to English");
+    } else {
+        NVE_CORE_WARN("Failed to load English keyboard layout");
+    }
+#endif
     
     NVE_CORE_INFO("InputManager initialized");
 }

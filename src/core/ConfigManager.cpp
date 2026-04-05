@@ -46,7 +46,7 @@ bool ConfigManager::initialize(const std::filesystem::path& configPath) {
                 { "camera", toml::table({
                     { "initial_pitch", -45.0 },
                     { "movement_speed", 10.0 },
-                    { "mouse_sensitivity", 0.002 }
+                    { "mouse_sensitivity", 0.01 }
                 })},
                 { "world", toml::table({
                     { "seed", 12345 }
