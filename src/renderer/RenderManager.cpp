@@ -57,6 +57,27 @@ void RenderManager::initialize(nve::rhi::IRHI* rhi, const std::string& vertexSha
     }
     pipeline_ = *pipelineResult;
 
+    // 初始化持久缓冲区
+    rhi::BufferDesc vbDesc;
+    vbDesc.type = rhi::BufferType::Vertex;
+    vbDesc.size = 1024 * 1024 * sizeof(BlockVertex); // 1MB 初始大小
+    vbDesc.data = nullptr;
+    vbDesc.debugName = "persistent_vb";
+    auto vbResult = rhi_->createBuffer(vbDesc);
+    if (vbResult) {
+        vertexBuffer_ = *vbResult;
+    }
+
+    rhi::BufferDesc ibDesc;
+    ibDesc.type = rhi::BufferType::Index;
+    ibDesc.size = 1024 * 1024 * sizeof(u32); // 1MB 初始大小
+    ibDesc.data = nullptr;
+    ibDesc.debugName = "persistent_ib";
+    auto ibResult = rhi_->createBuffer(ibDesc);
+    if (ibResult) {
+        indexBuffer_ = *ibResult;
+    }
+
     initialized_ = true;
     NVE_CORE_INFO("RenderManager initialized successfully");
 }
@@ -67,6 +88,14 @@ void RenderManager::shutdown() {
     }
 
     rhi_->destroyPipeline(pipeline_);
+    
+    // 销毁持久缓冲区
+    if (vertexBuffer_.handle != 0) {
+        rhi_->destroyBuffer(vertexBuffer_);
+    }
+    if (indexBuffer_.handle != 0) {
+        rhi_->destroyBuffer(indexBuffer_);
+    }
 
     rhi_ = nullptr;
     initialized_ = false;
@@ -120,37 +149,70 @@ void RenderManager::renderChunks(const std::vector<BlockVertex>& vertices, const
         return;
     }
 
-    // 创建临时批处理缓冲区
-    rhi::BufferDesc vbDesc;
-    vbDesc.type = rhi::BufferType::Vertex;
-    vbDesc.size = vertices.size() * sizeof(BlockVertex);
-    vbDesc.data = vertices.data();
-    vbDesc.debugName = "batch_vb";
-    auto vbResult = rhi_->createBuffer(vbDesc);
+    usize vertexSize = vertices.size() * sizeof(BlockVertex);
+    usize indexSize = indices.size() * sizeof(u32);
 
-    rhi::BufferDesc ibDesc;
-    ibDesc.type = rhi::BufferType::Index;
-    ibDesc.size = indices.size() * sizeof(u32);
-    ibDesc.data = indices.data();
-    ibDesc.debugName = "batch_ib";
-    auto ibResult = rhi_->createBuffer(ibDesc);
-
-    if (vbResult && ibResult) {
-        rhi_->bindVertexBuffer(*vbResult);
-        rhi_->bindIndexBuffer(*ibResult);
-
-        rhi::DrawIndexedCommand cmd;
-        cmd.indexCount = static_cast<u32>(indices.size());
-        cmd.instanceCount = 1;
-        cmd.firstIndex = 0;
-        cmd.vertexOffset = 0;
-        cmd.firstInstance = 0;
-        rhi_->drawIndexed(cmd);
-
-        // 销毁临时缓冲区
-        rhi_->destroyBuffer(*vbResult);
-        rhi_->destroyBuffer(*ibResult);
+    // 检查顶点缓冲区大小是否足够
+    if (vertexBuffer_.handle == 0 || vertexBuffer_.size < vertexSize) {
+        // 销毁旧缓冲区
+        if (vertexBuffer_.handle != 0) {
+            rhi_->destroyBuffer(vertexBuffer_);
+        }
+        
+        // 创建更大的缓冲区
+        rhi::BufferDesc vbDesc;
+        vbDesc.type = rhi::BufferType::Vertex;
+        vbDesc.size = vertexSize * 2; // 预留两倍空间
+        vbDesc.data = vertices.data();
+        vbDesc.debugName = "persistent_vb";
+        auto vbResult = rhi_->createBuffer(vbDesc);
+        if (vbResult) {
+            vertexBuffer_ = *vbResult;
+        } else {
+            NVE_CORE_ERROR("Failed to create vertex buffer");
+            return;
+        }
+    } else {
+        // 更新现有缓冲区
+        rhi_->updateBuffer(vertexBuffer_, vertices.data(), vertexSize, 0);
     }
+
+    // 检查索引缓冲区大小是否足够
+    if (indexBuffer_.handle == 0 || indexBuffer_.size < indexSize) {
+        // 销毁旧缓冲区
+        if (indexBuffer_.handle != 0) {
+            rhi_->destroyBuffer(indexBuffer_);
+        }
+        
+        // 创建更大的缓冲区
+        rhi::BufferDesc ibDesc;
+        ibDesc.type = rhi::BufferType::Index;
+        ibDesc.size = indexSize * 2; // 预留两倍空间
+        ibDesc.data = indices.data();
+        ibDesc.debugName = "persistent_ib";
+        auto ibResult = rhi_->createBuffer(ibDesc);
+        if (ibResult) {
+            indexBuffer_ = *ibResult;
+        } else {
+            NVE_CORE_ERROR("Failed to create index buffer");
+            return;
+        }
+    } else {
+        // 更新现有缓冲区
+        rhi_->updateBuffer(indexBuffer_, indices.data(), indexSize, 0);
+    }
+
+    // 绑定缓冲区并绘制
+    rhi_->bindVertexBuffer(vertexBuffer_);
+    rhi_->bindIndexBuffer(indexBuffer_);
+
+    rhi::DrawIndexedCommand cmd;
+    cmd.indexCount = static_cast<u32>(indices.size());
+    cmd.instanceCount = 1;
+    cmd.firstIndex = 0;
+    cmd.vertexOffset = 0;
+    cmd.firstInstance = 0;
+    rhi_->drawIndexed(cmd);
 }
 
 void RenderManager::updateFrustum(const glm::mat4& viewProjection) {

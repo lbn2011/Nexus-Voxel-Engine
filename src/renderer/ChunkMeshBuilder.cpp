@@ -61,8 +61,11 @@ ChunkMesh ChunkMeshBuilder::buildMesh(const world::ChunkSection& section) {
         }
     }
     
-    NVE_RENDER_DEBUG("Block counts: air={}, dirt={}, grass={}, stone={}, sand={}", 
-        blockCounts[0], blockCounts[1], blockCounts[2], blockCounts[3], blockCounts[4]);
+    // 只在非空网格时输出日志，减少日志量
+    if (!mesh.vertices.empty()) {
+        NVE_RENDER_DEBUG("Block counts: air={}, dirt={}, grass={}, stone={}, sand={}", 
+            blockCounts[0], blockCounts[1], blockCounts[2], blockCounts[3], blockCounts[4]);
+    }
     
     mesh.isEmpty = mesh.vertices.empty();
     return mesh;

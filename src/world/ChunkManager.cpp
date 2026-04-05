@@ -169,44 +169,68 @@ void ChunkManager::update(const glm::vec3& playerPosition) {
 }
 
 void ChunkManager::processChunkMeshing() {
-    for (auto& [key, taskData] : chunkTaskDataMap_) {
-        std::lock_guard<std::mutex> lock(taskData->mutex);
-        if (taskData->generated && !taskData->meshed) {
-            auto meshTask = [key, taskData = taskData.get(), &meshBuilder = meshBuilder_]() {
-                renderer::ChunkMesh combinedMesh;
-                glm::vec3 chunkOffset(static_cast<float>(taskData->x * 16), 0.0f, static_cast<float>(taskData->z * 16));
+    // 使用临时列表存储需要处理的任务数据，避免在遍历过程中修改原映射
+    std::vector<ChunkTaskData*> tasksToProcess;
+    
+    {        std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
+        for (auto& [key, taskData] : chunkTaskDataMap_) {
+            std::lock_guard<std::mutex> taskLock(taskData->mutex);
+            if (taskData->generated && !taskData->meshed) {
+                tasksToProcess.push_back(taskData.get());
+                // 标记为正在处理，避免重复创建任务
+                taskData->meshed = true;
+            }
+        }
+    }
+    
+    // 提交网格构建任务
+    for (auto taskData : tasksToProcess) {
+        auto meshTask = [taskData, &meshBuilder = meshBuilder_]() {
+            renderer::ChunkMesh combinedMesh;
+            glm::vec3 chunkOffset(static_cast<float>(taskData->x * 16), 0.0f, static_cast<float>(taskData->z * 16));
 
-                for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
-                    ChunkSection* section = taskData->chunk->getSection(sectionY);
-                    if (section) {
-                        auto sectionMesh = meshBuilder.buildMesh(*section);
-                        glm::vec3 sectionOffset = chunkOffset + glm::vec3(0.0f, static_cast<float>(sectionY * ChunkSection::SIZE_Y), 0.0f);
-                        for (auto& vertex : sectionMesh.vertices) {
-                            vertex.position += sectionOffset;
-                        }
-                        u32 indexOffset = static_cast<u32>(combinedMesh.vertices.size());
-                        combinedMesh.vertices.insert(combinedMesh.vertices.end(), sectionMesh.vertices.begin(), sectionMesh.vertices.end());
-                        for (auto idx : sectionMesh.indices) {
-                            combinedMesh.indices.push_back(idx + indexOffset);
-                        }
+            for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
+                ChunkSection* section = taskData->chunk->getSection(sectionY);
+                if (section) {
+                    auto sectionMesh = meshBuilder.buildMesh(*section);
+                    glm::vec3 sectionOffset = chunkOffset + glm::vec3(0.0f, static_cast<float>(sectionY * ChunkSection::SIZE_Y), 0.0f);
+                    for (auto& vertex : sectionMesh.vertices) {
+                        vertex.position += sectionOffset;
+                    }
+                    u32 indexOffset = static_cast<u32>(combinedMesh.vertices.size());
+                    combinedMesh.vertices.insert(combinedMesh.vertices.end(), sectionMesh.vertices.begin(), sectionMesh.vertices.end());
+                    for (auto idx : sectionMesh.indices) {
+                        combinedMesh.indices.push_back(idx + indexOffset);
                     }
                 }
+            }
 
-                {
-                    std::lock_guard<std::mutex> lock(taskData->mutex);
-                    taskData->combinedMesh = std::move(combinedMesh);
-                    taskData->meshed = true;
-                }
-            };
+            {
+                std::lock_guard<std::mutex> lock(taskData->mutex);
+                taskData->combinedMesh = std::move(combinedMesh);
+            }
+        };
 
-            TaskSystem::getInstance().submit(meshTask);
-        }
+        TaskSystem::getInstance().submit(meshTask);
     }
 }
 
 void ChunkManager::collectRenderData(std::vector<renderer::BlockVertex>& batchVertices, std::vector<u32>& batchIndices, int& renderedChunks) {
     // 收集渲染数据
-    for (const auto& [key, taskData] : chunkTaskDataMap_) {
+    std::vector<ChunkTaskData*> meshedChunks;
+    
+    // 首先收集所有已构建网格的区块，避免在遍历过程中持有锁
+    {        std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
+        for (const auto& [key, taskData] : chunkTaskDataMap_) {
+            std::lock_guard<std::mutex> taskLock(taskData->mutex);
+            if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
+                meshedChunks.push_back(taskData.get());
+            }
+        }
+    }
+    
+    // 然后收集渲染数据
+    for (auto taskData : meshedChunks) {
         std::lock_guard<std::mutex> lock(taskData->mutex);
         if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
             u32 vertexOffset = static_cast<u32>(batchVertices.size());

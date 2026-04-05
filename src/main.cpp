@@ -174,6 +174,9 @@ int main(int argc, char* argv[]) {
         }
 
         inputManager.initialize(static_cast<GLFWwindow*>(rhi.getNativeWindow()));
+        // 默认禁用鼠标光标，以便可以通过鼠标调整视角
+        inputManager.setMouseCursorMode(false);
+        NVE_CORE_INFO("Cursor disabled by default for mouse look");
 
         World world;
         WorldGenerator worldGenerator;
