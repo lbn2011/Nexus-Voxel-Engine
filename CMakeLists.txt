@@ -94,12 +94,14 @@ set(SOURCES
     "src/world/Chunk.cpp"
     "src/world/World.cpp"
     "src/world/WorldGenerator.cpp"
+    "src/world/ChunkManager.cpp"
     "src/ecs/Entity.cpp"
     "src/input/InputManager.cpp"
     "src/game/CameraSystem.cpp"
     "src/game/BlockInteraction.cpp"
     "src/renderer/ChunkMeshBuilder.cpp"
     "src/renderer/FrustumCulling.cpp"
+    "src/renderer/RenderManager.cpp"
 )
 
 # 头文件列表
@@ -116,6 +118,7 @@ set(HEADERS
     "include/world/Chunk.hpp"
     "include/world/World.hpp"
     "include/world/WorldGenerator.hpp"
+    "include/world/ChunkManager.hpp"
     "include/ecs/Entity.hpp"
     "include/ecs/Component.hpp"
     "include/ecs/System.hpp"
@@ -125,6 +128,7 @@ set(HEADERS
     "include/game/BlockInteraction.hpp"
     "include/renderer/ChunkMeshBuilder.hpp"
     "include/renderer/FrustumCulling.hpp"
+    "include/renderer/RenderManager.hpp"
 )
 
 # 创建可执行文件

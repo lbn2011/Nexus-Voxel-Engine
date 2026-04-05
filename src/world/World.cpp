@@ -34,7 +34,7 @@ Chunk* World::getChunk(i32 chunkX, i32 chunkZ) {
  * @param chunkZ 区块 Z 坐标
  * @return 区块
  */
-Chunk* World::loadChunk(i32 chunkX, i32 chunkZ) {
+Result<Chunk*, WorldError> World::loadChunk(i32 chunkX, i32 chunkZ) {
     ChunkKey key = {chunkX, chunkZ};
     auto it = m_chunks.find(key);
     if (it != m_chunks.end()) {
@@ -43,11 +43,19 @@ Chunk* World::loadChunk(i32 chunkX, i32 chunkZ) {
         return it->second.get();
     }
     NVE_CORE_INFO("Loading new chunk at ({}, {})", chunkX, chunkZ);
-    auto chunk = std::make_unique<Chunk>(chunkX, chunkZ);
-    Chunk* ptr = chunk.get();
-    m_chunks[key] = std::move(chunk);
-    NVE_CORE_INFO("Chunk at ({}, {}) loaded successfully, total chunks: {}", chunkX, chunkZ, m_chunks.size());
-    return ptr;
+    try {
+        auto chunk = std::make_unique<Chunk>(chunkX, chunkZ);
+        Chunk* ptr = chunk.get();
+        m_chunks[key] = std::move(chunk);
+        NVE_CORE_INFO("Chunk at ({}, {}) loaded successfully, total chunks: {}", chunkX, chunkZ, m_chunks.size());
+        return ptr;
+    } catch (const std::bad_alloc& e) {
+        NVE_CORE_ERROR("Failed to allocate memory for chunk at ({}, {}): {}", chunkX, chunkZ, e.what());
+        return std::unexpected(WorldError::OutOfMemory);
+    } catch (const std::exception& e) {
+        NVE_CORE_ERROR("Failed to create chunk at ({}, {}): {}", chunkX, chunkZ, e.what());
+        return std::unexpected(WorldError::ChunkCreationFailed);
+    }
 }
 
 /**

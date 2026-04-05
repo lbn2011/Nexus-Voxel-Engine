@@ -51,24 +51,52 @@ void LogManager::initialize(const char* argv0) {
     // 设置日志格式
     std::vector<spdlog::sink_ptr> sinks = { consoleSink, fileSink };
     spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [%s:%#] [thread %t] %v");
-    spdlog::set_level(spdlog::level::info);
+
+    // 根据构建类型设置日志级别
+    #ifdef NDEBUG
+        // Release 构建
+        spdlog::set_level(spdlog::level::info);
+    #else
+        // Debug 构建
+        spdlog::set_level(spdlog::level::debug);
+    #endif
 
     // 创建各个 logger
     m_coreLogger = std::make_shared<spdlog::logger>("core", sinks.begin(), sinks.end());
-    m_coreLogger->set_level(spdlog::level::info);
-    m_coreLogger->flush_on(spdlog::level::info);
+    #ifdef NDEBUG
+        m_coreLogger->set_level(spdlog::level::info);
+        m_coreLogger->flush_on(spdlog::level::info);
+    #else
+        m_coreLogger->set_level(spdlog::level::debug);
+        m_coreLogger->flush_on(spdlog::level::debug);
+    #endif
 
     m_renderLogger = std::make_shared<spdlog::logger>("render", sinks.begin(), sinks.end());
-    m_renderLogger->set_level(spdlog::level::info);
-    m_renderLogger->flush_on(spdlog::level::info);
+    #ifdef NDEBUG
+        m_renderLogger->set_level(spdlog::level::info);
+        m_renderLogger->flush_on(spdlog::level::info);
+    #else
+        m_renderLogger->set_level(spdlog::level::debug);
+        m_renderLogger->flush_on(spdlog::level::debug);
+    #endif
 
     m_modLogger = std::make_shared<spdlog::logger>("mod", sinks.begin(), sinks.end());
-    m_modLogger->set_level(spdlog::level::info);
-    m_modLogger->flush_on(spdlog::level::info);
+    #ifdef NDEBUG
+        m_modLogger->set_level(spdlog::level::info);
+        m_modLogger->flush_on(spdlog::level::info);
+    #else
+        m_modLogger->set_level(spdlog::level::debug);
+        m_modLogger->flush_on(spdlog::level::debug);
+    #endif
 
     m_ioLogger = std::make_shared<spdlog::logger>("io", sinks.begin(), sinks.end());
-    m_ioLogger->set_level(spdlog::level::info);
-    m_ioLogger->flush_on(spdlog::level::info);
+    #ifdef NDEBUG
+        m_ioLogger->set_level(spdlog::level::info);
+        m_ioLogger->flush_on(spdlog::level::info);
+    #else
+        m_ioLogger->set_level(spdlog::level::debug);
+        m_ioLogger->flush_on(spdlog::level::debug);
+    #endif
 
     // 注册为默认 logger（可选）
     spdlog::set_default_logger(m_coreLogger);

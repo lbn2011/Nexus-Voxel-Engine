@@ -8,6 +8,15 @@
 namespace nve::world {
 
 /**
+ * @brief 世界错误类型
+ */
+enum class WorldError {
+    None = 0,
+    ChunkCreationFailed,
+    OutOfMemory
+};
+
+/**
  * @brief 世界类，管理游戏世界的区块和方块
  */
 class World {
@@ -29,9 +38,9 @@ public:
      * @brief 加载区块
      * @param chunkX 区块 X 坐标
      * @param chunkZ 区块 Z 坐标
-     * @return 区块指针
+     * @return 区块指针，如果加载失败则返回错误
      */
-    Chunk* loadChunk(i32 chunkX, i32 chunkZ);
+    Result<Chunk*, WorldError> loadChunk(i32 chunkX, i32 chunkZ);
     
     /**
      * @brief 卸载区块

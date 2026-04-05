@@ -96,8 +96,13 @@ bool BlockInteraction::placeBlock(
     
     auto* chunk = world.getChunk(chunkX, chunkZ);
     if (!chunk) {
-        chunk = world.loadChunk(chunkX, chunkZ);
-        if (!chunk) return false;
+        auto chunkResult = world.loadChunk(chunkX, chunkZ);
+        if (chunkResult) {
+            chunk = *chunkResult;
+        } else {
+            NVE_CORE_ERROR("Failed to load chunk ({}, {}): {}", chunkX, chunkZ, static_cast<int>(chunkResult.error()));
+            return false;
+        }
     }
     
     chunk->setBlockId(localX, localY, localZ, blockId);
