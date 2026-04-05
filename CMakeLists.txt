@@ -199,6 +199,16 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     VERBATIM
 )
 
+# 自动复制 FastNoise2 库文件到输出目录
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "Copying FastNoise2 library files..."
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${FASTNOISE2_ROOT}/lib/$<IF:$<CONFIG:Debug>,FastNoiseD.lib,FastNoise.lib>"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    COMMENT "Copying FastNoise2 library files to output directory"
+    VERBATIM
+)
+
 # 自动复制 assets 目录到输出目录（更健壮的版本）
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E echo "Copying assets directory..."

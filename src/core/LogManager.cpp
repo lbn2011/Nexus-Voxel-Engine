@@ -20,9 +20,13 @@ LogManager& LogManager::getInstance() {
 /**
  * @brief 初始化日志系统
  */
-void LogManager::initialize() {
+void LogManager::initialize(const char* argv0) {
+    // 获取可执行文件所在目录
+    std::filesystem::path exePath = std::filesystem::canonical(std::filesystem::path(argv0)).parent_path();
+    std::filesystem::path logsDir = exePath / "logs";
+    
     // 创建 logs 目录
-    std::filesystem::create_directories("logs");
+    std::filesystem::create_directories(logsDir);
 
     // 生成带时间戳的日志文件名
     auto now = std::chrono::system_clock::now();
@@ -35,7 +39,7 @@ void LogManager::initialize() {
 #endif
 
     std::ostringstream oss;
-    oss << "logs/nve_"
+    oss << logsDir.string() << "/nve_"
         << std::put_time(&localTime, "%Y%m%d_%H%M%S")
         << ".log";
     String logFileName = oss.str();
@@ -47,24 +51,24 @@ void LogManager::initialize() {
     // 设置日志格式
     std::vector<spdlog::sink_ptr> sinks = { consoleSink, fileSink };
     spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [%s:%#] [thread %t] %v");
-    spdlog::set_level(spdlog::level::trace);
+    spdlog::set_level(spdlog::level::info);
 
     // 创建各个 logger
     m_coreLogger = std::make_shared<spdlog::logger>("core", sinks.begin(), sinks.end());
-    m_coreLogger->set_level(spdlog::level::trace);
-    m_coreLogger->flush_on(spdlog::level::debug);
+    m_coreLogger->set_level(spdlog::level::info);
+    m_coreLogger->flush_on(spdlog::level::info);
 
     m_renderLogger = std::make_shared<spdlog::logger>("render", sinks.begin(), sinks.end());
-    m_renderLogger->set_level(spdlog::level::trace);
-    m_renderLogger->flush_on(spdlog::level::debug);
+    m_renderLogger->set_level(spdlog::level::info);
+    m_renderLogger->flush_on(spdlog::level::info);
 
     m_modLogger = std::make_shared<spdlog::logger>("mod", sinks.begin(), sinks.end());
-    m_modLogger->set_level(spdlog::level::trace);
-    m_modLogger->flush_on(spdlog::level::debug);
+    m_modLogger->set_level(spdlog::level::info);
+    m_modLogger->flush_on(spdlog::level::info);
 
     m_ioLogger = std::make_shared<spdlog::logger>("io", sinks.begin(), sinks.end());
-    m_ioLogger->set_level(spdlog::level::trace);
-    m_ioLogger->flush_on(spdlog::level::debug);
+    m_ioLogger->set_level(spdlog::level::info);
+    m_ioLogger->flush_on(spdlog::level::info);
 
     // 注册为默认 logger（可选）
     spdlog::set_default_logger(m_coreLogger);

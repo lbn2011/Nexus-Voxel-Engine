@@ -25,6 +25,43 @@
 #include <filesystem>
 #include <mutex>
 #include <future>
+#include <signal.h>
+#include <stdexcept>
+
+// 全局异常处理器
+void globalExceptionHandler() {
+    try {
+        throw;
+    } catch (const std::exception& e) {
+        // 直接使用 spdlog 记录错误
+        auto logger = spdlog::get("core");
+        if (logger) {
+            logger->error("Unhandled exception: {}", e.what());
+        }
+    } catch (...) {
+        auto logger = spdlog::get("core");
+        if (logger) {
+            logger->error("Unhandled unknown exception");
+        }
+    }
+    
+    // 关闭日志系统
+    spdlog::shutdown();
+    std::abort();
+}
+
+// 信号处理器
+void signalHandler(int signal) {
+    // 直接使用 spdlog 记录错误
+    auto logger = spdlog::get("core");
+    if (logger) {
+        logger->error("Received signal: {}", signal);
+    }
+    
+    // 关闭日志系统
+    spdlog::shutdown();
+    std::abort();
+}
 
 struct BlockDef {
     nve::String name;
@@ -105,7 +142,17 @@ private:
     std::mutex mutex_;
 };
 
-int main() {
+int main(int argc, char* argv[]) {
+    // 设置全局异常处理器
+    std::set_terminate(globalExceptionHandler);
+    
+    // 设置信号处理器
+    signal(SIGINT, signalHandler);
+    signal(SIGTERM, signalHandler);
+    signal(SIGSEGV, signalHandler);
+    signal(SIGFPE, signalHandler);
+    signal(SIGILL, signalHandler);
+
     using namespace nve;
     using namespace nve::rhi;
     using namespace nve::world;
@@ -122,7 +169,7 @@ int main() {
         ChunkTaskData(i32 x_, i32 z_, Chunk* chunk_) : x(x_), z(z_), chunk(chunk_), generated(false), meshed(false) {}
     };
 
-    LogManager::getInstance().initialize();
+    LogManager::getInstance().initialize(argv[0]);
 
     NVE_CORE_INFO("========================================");
     NVE_CORE_INFO("Nexus Voxel Engine");
@@ -163,7 +210,9 @@ int main() {
             throw std::runtime_error("Failed to initialize RHI!");
         }
 
-        std::filesystem::path assetsDir = std::filesystem::current_path() / "assets" / "shaders";
+        // 获取可执行文件所在目录
+        std::filesystem::path exePath = std::filesystem::canonical(std::filesystem::path(argv[0])).parent_path();
+        std::filesystem::path assetsDir = exePath / "assets" / "shaders";
         String vertexShaderPath = (assetsDir / "voxel_pipeline.vert").string();
         String fragmentShaderPath = (assetsDir / "voxel_pipeline.frag").string();
         
@@ -261,11 +310,27 @@ int main() {
                 NVE_CORE_INFO("Loading chunk ({}, {})", x, z);
                 Chunk* chunk = world.loadChunk(x, z);
                 
-                auto task = [&worldGenerator, x, z, chunk]() {
+                i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
+                {
+                    std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
+                    chunkTaskDataMap[key] = std::make_unique<ChunkTaskData>(x, z, chunk);
+                }
+                
+                auto task = [&worldGenerator, x, z, key, chunk, &chunkTaskDataMap, &chunkTaskDataMutex]() {
                     for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
                         ChunkSection* section = chunk->getSection(sectionY);
                         if (section) {
                             worldGenerator.generateSection(*section, x, static_cast<i32>(sectionY), z);
+                        }
+                    }
+                    
+                    // 设置生成标志
+                    {
+                        std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
+                        auto it = chunkTaskDataMap.find(key);
+                        if (it != chunkTaskDataMap.end()) {
+                            std::lock_guard<std::mutex> taskLock(it->second->mutex);
+                            it->second->generated = true;
                         }
                     }
                 };
@@ -479,72 +544,76 @@ int main() {
             std::vector<u32> batchIndices;
             int renderedChunks = 0;
             
+            // 先确保所有需要的区块都有任务数据
             for (i32 x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
                 for (i32 z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
                     i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
                     Chunk* chunk = world.getChunk(x, z);
                     if (!chunk) continue;
 
-                    bool needBuild = !chunkBuffers.contains(key);
-                    
-                    if (needBuild) {
-                        // 检查区块是否已经完成网格构建
-                        auto taskDataIt = chunkTaskDataMap.find(key);
-                        if (taskDataIt != chunkTaskDataMap.end()) {
-                            auto& taskData = taskDataIt->second;
-                            std::lock_guard<std::mutex> lock(taskData->mutex);
-                            if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
-                                NVE_CORE_INFO("Creating buffers for chunk ({}, {}) with {} vertices and {} indices", 
-                                    x, z, taskData->combinedMesh.vertices.size(), taskData->combinedMesh.indices.size());
-                                
-                                BufferDesc vbDesc;
-                                vbDesc.type = BufferType::Vertex;
-                                vbDesc.size = taskData->combinedMesh.vertices.size() * sizeof(renderer::BlockVertex);
-                                vbDesc.data = taskData->combinedMesh.vertices.data();
-                                vbDesc.debugName = "chunk_vb_" + std::to_string(x) + "_" + std::to_string(z);
-                                auto vbResult = rhi.createBuffer(vbDesc);
-
-                                BufferDesc ibDesc;
-                                ibDesc.type = BufferType::Index;
-                                ibDesc.size = taskData->combinedMesh.indices.size() * sizeof(u32);
-                                ibDesc.data = taskData->combinedMesh.indices.data();
-                                ibDesc.debugName = "chunk_ib_" + std::to_string(x) + "_" + std::to_string(z);
-                                auto ibResult = rhi.createBuffer(ibDesc);
-
-                                if (vbResult && ibResult) {
-                                    chunkBuffers.put(key, std::make_pair(*vbResult, *ibResult));
-                                    chunkIndexCounts[key] = static_cast<u32>(taskData->combinedMesh.indices.size());
-                                    NVE_CORE_INFO("Chunk ({}, {}) buffers created successfully", x, z);
-                                } else {
-                                    NVE_CORE_ERROR("Failed to create buffers for chunk ({}, {})", x, z);
-                                }
-                            }
-                        }
+                    // 确保任务数据存在
+                    std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
+                    if (!chunkTaskDataMap.contains(key)) {
+                        chunkTaskDataMap[key] = std::make_unique<ChunkTaskData>(x, z, chunk);
                     }
-
-                    auto bufferOpt = chunkBuffers.get(key);
-                    if (bufferOpt) {
-                        // Temporarily disable frustum culling for debugging
-                        // glm::vec3 chunkMin(static_cast<float>(x * 16), 0.0f, static_cast<float>(z * 16));
-                        // glm::vec3 chunkMax = chunkMin + glm::vec3(16.0f, static_cast<float>(Chunk::CHUNK_HEIGHT), 16.0f);
-                        // renderer::AABB chunkAABB{chunkMin, chunkMax};
+                }
+            }
+            
+            // 处理区块网格构建
+            for (auto& [key, taskData] : chunkTaskDataMap) {
+                std::lock_guard<std::mutex> lock(taskData->mutex);
+                if (taskData->generated && !taskData->meshed) {
+                    auto meshTask = [key, taskData = taskData.get(), &meshBuilder]() {
+                        ChunkMesh combinedMesh;
+                        glm::vec3 chunkOffset(static_cast<float>(taskData->x * 16), 0.0f, static_cast<float>(taskData->z * 16));
                         
-                        // if (frustum.isBoxVisible(chunkAABB)) {
-                        // 收集区块的渲染数据到批处理中
-                        auto taskDataIt = chunkTaskDataMap.find(key);
-                        if (taskDataIt != chunkTaskDataMap.end()) {
-                            auto& taskData = taskDataIt->second;
-                            std::lock_guard<std::mutex> lock(taskData->mutex);
-                            if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
-                                u32 vertexOffset = static_cast<u32>(batchVertices.size());
-                                batchVertices.insert(batchVertices.end(), taskData->combinedMesh.vertices.begin(), taskData->combinedMesh.vertices.end());
-                                for (u32 idx : taskData->combinedMesh.indices) {
-                                    batchIndices.push_back(idx + vertexOffset);
+                        for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
+                            ChunkSection* section = taskData->chunk->getSection(sectionY);
+                            if (section) {
+                                auto sectionMesh = meshBuilder.buildMesh(*section);
+                                glm::vec3 sectionOffset = chunkOffset + glm::vec3(0.0f, static_cast<float>(sectionY * ChunkSection::SIZE_Y), 0.0f);
+                                for (auto& vertex : sectionMesh.vertices) {
+                                    vertex.position += sectionOffset;
                                 }
-                                renderedChunks++;
+                                u32 indexOffset = static_cast<u32>(combinedMesh.vertices.size());
+                                combinedMesh.vertices.insert(combinedMesh.vertices.end(), sectionMesh.vertices.begin(), sectionMesh.vertices.end());
+                                for (auto idx : sectionMesh.indices) {
+                                    combinedMesh.indices.push_back(idx + indexOffset);
+                                }
                             }
                         }
-                        // }
+                        
+                        {
+                            std::lock_guard<std::mutex> lock(taskData->mutex);
+                            taskData->combinedMesh = std::move(combinedMesh);
+                            taskData->meshed = true;
+                        }
+                    };
+                    
+                    TaskSystem::getInstance().submit(meshTask);
+                }
+            }
+            
+            // 收集渲染数据
+            for (i32 x = playerChunkX - viewDistance; x <= playerChunkX + viewDistance; x++) {
+                for (i32 z = playerChunkZ - viewDistance; z <= playerChunkZ + viewDistance; z++) {
+                    i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
+                    Chunk* chunk = world.getChunk(x, z);
+                    if (!chunk) continue;
+
+                    // 检查区块是否已经完成网格构建
+                    auto taskDataIt = chunkTaskDataMap.find(key);
+                    if (taskDataIt != chunkTaskDataMap.end()) {
+                        auto& taskData = taskDataIt->second;
+                        std::lock_guard<std::mutex> lock(taskData->mutex);
+                        if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
+                            u32 vertexOffset = static_cast<u32>(batchVertices.size());
+                            batchVertices.insert(batchVertices.end(), taskData->combinedMesh.vertices.begin(), taskData->combinedMesh.vertices.end());
+                            for (u32 idx : taskData->combinedMesh.indices) {
+                                batchIndices.push_back(idx + vertexOffset);
+                            }
+                            renderedChunks++;
+                        }
                     }
                 }
             }

@@ -30,6 +30,11 @@ struct Task {
     String group;                    ///< 任务分组
 
     /**
+     * @brief 默认构造函数
+     */
+    Task() : priority(TaskPriority::Normal), group("default") {}
+
+    /**
      * @brief 构造函数
      * @param f 任务函数
      * @param p 任务优先级

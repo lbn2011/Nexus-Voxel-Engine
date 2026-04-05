@@ -48,17 +48,20 @@ void WorldGenerator::generateSection(ChunkSection& section, i32 chunkX, i32 chun
                 f32 height = m_fractalNoise->GenSingle2D(worldX, worldZ, m_seed);
                 f32 terrainHeight = (height + 1.0f) * 0.5f * m_heightMultiplier;
                 
-                i32 currentY = baseY + y;
+                // 确保 terrainHeight 至少为 10，这样区块中至少有一些方块
+                terrainHeight = std::max(terrainHeight, 10.0f);
                 
-                if (currentY < static_cast<i32>(terrainHeight)) {
-                    if (currentY == static_cast<i32>(terrainHeight) - 1) {
+                f32 currentY = static_cast<f32>(baseY + y);
+                
+                if (currentY < terrainHeight) {
+                    if (currentY >= terrainHeight - 1.0f) {
                         section.setBlockId(x, y, z, 2);
-                    } else if (currentY > static_cast<i32>(terrainHeight) - 5) {
+                    } else if (currentY > terrainHeight - 5.0f) {
                         section.setBlockId(x, y, z, 1);
                     } else {
                         section.setBlockId(x, y, z, 3);
                     }
-                } else if (currentY < m_waterLevel) {
+                } else if (currentY < static_cast<f32>(m_waterLevel)) {
                     section.setBlockId(x, y, z, 4);
                 } else {
                     section.setBlockId(x, y, z, 0);

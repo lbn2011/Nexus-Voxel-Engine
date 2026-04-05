@@ -10,16 +10,16 @@ namespace nve::game {
  * @param componentManager 组件管理器
  */
 void CameraSystem::updateImpl(float deltaTime, ecs::EntityManager& entityManager, ecs::ComponentManager& componentManager) {
-    for (u32 index = 0; index < entityManager.getAliveEntityCount() * 2; index++) {
+    // 遍历所有可能的实体索引
+    for (u32 index = 0; index < 1024; index++) { // 假设最大实体数量为 1024
+        // 尝试获取实体的组件
         ecs::Entity entity = static_cast<ecs::Entity>(index);
-        if (entityManager.isEntityValid(entity)) {
-            auto* transform = componentManager.getComponent<ecs::TransformComponent>(entity);
-            auto* camera = componentManager.getComponent<ecs::CameraComponent>(entity);
-            
-            if (transform && camera && camera->isActive) {
-                processInput(deltaTime, *transform, *camera);
-                processMouseMovement(*camera);
-            }
+        auto* transform = componentManager.getComponent<ecs::TransformComponent>(entity);
+        auto* camera = componentManager.getComponent<ecs::CameraComponent>(entity);
+        
+        if (transform && camera && camera->isActive) {
+            processInput(deltaTime, *transform, *camera);
+            processMouseMovement(*camera);
         }
     }
 }

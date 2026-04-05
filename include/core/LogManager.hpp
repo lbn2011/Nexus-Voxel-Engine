@@ -25,8 +25,9 @@ public:
 
     /**
      * @brief 初始化日志系统
+     * @param argv0 可执行文件路径
      */
-    void initialize();
+    void initialize(const char* argv0);
 
     /**
      * @brief 关闭日志系统
