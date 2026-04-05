@@ -31,6 +31,10 @@ public:
 
 private:
     [[nodiscard]] constexpr static u32 index(u8 x, u8 y, u8 z) noexcept {
+        // Ensure coordinates are within bounds
+        x = x % SIZE_X;
+        y = y % SIZE_Y;
+        z = z % SIZE_Z;
         return static_cast<u32>(y) * SIZE_X * SIZE_Z + 
                static_cast<u32>(z) * SIZE_X + 
                static_cast<u32>(x);

@@ -50,21 +50,32 @@ void ChunkManager::initialize() {
                 chunkTaskDataMap_[key] = std::make_unique<ChunkTaskData>(x, z, chunk);
             }
 
-            auto task = [&worldGenerator = worldGenerator_, x, z, key, chunk, &chunkTaskDataMap = chunkTaskDataMap_, &chunkTaskDataMutex = chunkTaskDataMutex_]() {
-                for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
-                    ChunkSection* section = chunk->getSection(sectionY);
-                    if (section) {
-                        worldGenerator.generateSection(*section, x, static_cast<i32>(sectionY), z);
-                    }
-                }
-
-                // 设置生成标志
+            auto task = [&worldGenerator = worldGenerator_, x, z, key, &chunkTaskDataMap = chunkTaskDataMap_, &chunkTaskDataMutex = chunkTaskDataMutex_]() {
+                ChunkTaskData* taskData = nullptr;
                 {
                     std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
                     auto it = chunkTaskDataMap.find(key);
                     if (it != chunkTaskDataMap.end()) {
-                        std::lock_guard<std::mutex> taskLock(it->second->mutex);
-                        it->second->generated = true;
+                        taskData = it->second.get();
+                    }
+                }
+
+                if (taskData && taskData->chunk) {
+                    for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
+                        ChunkSection* section = taskData->chunk->getSection(sectionY);
+                        if (section) {
+                            worldGenerator.generateSection(*section, x, static_cast<i32>(sectionY), z);
+                        }
+                    }
+
+                    // 设置生成标志
+                    {
+                        std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
+                        auto it = chunkTaskDataMap.find(key);
+                        if (it != chunkTaskDataMap.end()) {
+                            std::lock_guard<std::mutex> taskLock(it->second->mutex);
+                            it->second->generated = true;
+                        }
                     }
                 }
             };
@@ -245,8 +256,16 @@ void ChunkManager::collectRenderData(std::vector<renderer::BlockVertex>& batchVe
 
 void ChunkManager::cleanup(nve::rhi::IRHI& rhi) {
     // 清理 LRU 缓存中的缓冲区
-    // 注意：LRUCache 没有提供遍历方法，所以我们需要从 chunkIndexCounts 中获取所有键
-    for (auto& [key, count] : chunkIndexCounts_) {
+    // 从 chunkTaskDataMap_ 中获取所有键，确保所有缓冲区都被清理
+    std::vector<i64> keys;
+    {
+        std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
+        for (const auto& [key, taskData] : chunkTaskDataMap_) {
+            keys.push_back(key);
+        }
+    }
+    
+    for (i64 key : keys) {
         auto bufferOpt = chunkBuffers_->get(key);
         if (bufferOpt) {
             rhi.destroyBuffer(bufferOpt->first);
@@ -257,17 +276,38 @@ void ChunkManager::cleanup(nve::rhi::IRHI& rhi) {
 }
 
 size_t ChunkManager::getLoadedChunksCount() const {
-    return chunkBuffers_->size();
+    std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
+    return chunkTaskDataMap_.size();
 }
 
 i32 ChunkManager::getViewDistance() const {
     return viewDistance_;
 }
 
-void ChunkManager::setViewDistance(i32 viewDistance) {
+void ChunkManager::setViewDistance(i32 viewDistance, nve::rhi::IRHI* rhi) {
     viewDistance_ = viewDistance;
     // 重新计算缓存容量
     cacheCapacity_ = (2 * viewDistance_ + 1) * (2 * viewDistance_ + 1) * 2;
+    
+    // 清理旧缓存中的缓冲区
+    if (rhi) {
+        std::vector<i64> keys;
+        {
+            std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
+            for (const auto& [key, taskData] : chunkTaskDataMap_) {
+                keys.push_back(key);
+            }
+        }
+        
+        for (i64 key : keys) {
+            auto bufferOpt = chunkBuffers_->get(key);
+            if (bufferOpt) {
+                rhi->destroyBuffer(bufferOpt->first);
+                rhi->destroyBuffer(bufferOpt->second);
+            }
+        }
+    }
+    
     // 重新创建缓存
     chunkBuffers_ = std::make_unique<LRUCache<i64, std::pair<nve::rhi::Buffer, nve::rhi::Buffer>>>(cacheCapacity_);
     NVE_CORE_INFO("Updated ChunkManager view distance to: {}", viewDistance_);

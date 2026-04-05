@@ -114,7 +114,7 @@ private:
     std::unique_ptr<LRUCache<i64, std::pair<nve::rhi::Buffer, nve::rhi::Buffer>>> chunkBuffers_;
     std::unordered_map<i64, u32> chunkIndexCounts_;
     std::unordered_map<i64, std::unique_ptr<ChunkTaskData>> chunkTaskDataMap_;
-    std::mutex chunkTaskDataMutex_;
+    mutable std::mutex chunkTaskDataMutex_;
 
 public:
     ChunkManager(World& world, WorldGenerator& worldGenerator, renderer::ChunkMeshBuilder& meshBuilder);
@@ -128,7 +128,7 @@ public:
 
     size_t getLoadedChunksCount() const;
     i32 getViewDistance() const;
-    void setViewDistance(i32 viewDistance);
+    void setViewDistance(i32 viewDistance, nve::rhi::IRHI* rhi = nullptr);
 };
 
 } // namespace world
