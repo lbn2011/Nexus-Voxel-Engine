@@ -17,7 +17,7 @@ z = 0.0
 [camera]
 initial_pitch = -45.0
 movement_speed = 10.0
-mouse_sensitivity = 0.002
+mouse_sensitivity = 0.01
 
 [world]
 seed = 12345

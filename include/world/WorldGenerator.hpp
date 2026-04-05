@@ -19,9 +19,9 @@ private:
     FastNoise::SmartNode<FastNoise::FractalFBm> m_fractalNoise;
     
     i32 m_seed = 0;
-    float m_terrainScale = 64.0f;
-    float m_heightMultiplier = 16.0f;
-    i32 m_waterLevel = 8;
+    float m_terrainScale = 32.0f;
+    float m_heightMultiplier = 48.0f;
+    i32 m_waterLevel = 16;
 };
 
 } // namespace nve::world
