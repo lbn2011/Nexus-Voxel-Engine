@@ -2,6 +2,7 @@
   "name": "nexus-voxel-engine",
   "version": "1.0.0",
   "description": "A next-generation, high-performance, moddable C++ voxel engine.",
+  "builtin-baseline": "77df67cfff9c12ccfdb52284e07c87c75092f723",
   "dependencies": [
     "glfw3",
     "glm",
