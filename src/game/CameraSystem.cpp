@@ -35,17 +35,21 @@ void CameraSystem::processInput(float deltaTime, ecs::TransformComponent& transf
     
     float speed = m_movementSpeed * deltaTime;
 
+    // 只在水平方向移动，忽略俯仰角（pitch），像原版 Minecraft 那样
+    glm::vec3 horizontalFront = glm::normalize(glm::vec3(camera.front.x, 0.0f, camera.front.z));
+    glm::vec3 horizontalRight = glm::normalize(glm::cross(horizontalFront, glm::vec3(0.0f, 1.0f, 0.0f)));
+
     if (input.isKeyPressed(input::Key::W)) {
-        transform.position += camera.front * speed;
+        transform.position += horizontalFront * speed;
     }
     if (input.isKeyPressed(input::Key::S)) {
-        transform.position -= camera.front * speed;
+        transform.position -= horizontalFront * speed;
     }
     if (input.isKeyPressed(input::Key::A)) {
-        transform.position -= camera.right * speed;
+        transform.position -= horizontalRight * speed;
     }
     if (input.isKeyPressed(input::Key::D)) {
-        transform.position += camera.right * speed;
+        transform.position += horizontalRight * speed;
     }
     if (input.isKeyPressed(input::Key::Space)) {
         transform.position += glm::vec3(0.0f, 1.0f, 0.0f) * speed;
