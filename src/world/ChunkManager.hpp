@@ -18,12 +18,12 @@ namespace world {
 struct ChunkTaskData {
     i32 x;
     i32 z;
-    Chunk* chunk;
+    std::shared_ptr<Chunk> chunk; // use shared_ptr to extend lifetime when tasks run
     bool generated;
     bool meshed;
     renderer::ChunkMesh combinedMesh;
     std::mutex mutex;
-    ChunkTaskData(i32 x_, i32 z_, Chunk* chunk_) : x(x_), z(z_), chunk(chunk_), generated(false), meshed(false) {}
+    ChunkTaskData(i32 x_, i32 z_, std::shared_ptr<Chunk> chunk_) : x(x_), z(z_), chunk(std::move(chunk_)), generated(false), meshed(false) {}
 };
 
 // LRU 缓存实现
@@ -108,7 +108,7 @@ private:
     size_t cacheCapacity_;
     LRUCache<i64, std::pair<nve::rhi::Buffer, nve::rhi::Buffer>> chunkBuffers_;
     std::unordered_map<i64, u32> chunkIndexCounts_;
-    std::unordered_map<i64, std::unique_ptr<ChunkTaskData>> chunkTaskDataMap_;
+    std::unordered_map<i64, std::shared_ptr<ChunkTaskData>> chunkTaskDataMap_;
     std::mutex chunkTaskDataMutex_;
 
 public:

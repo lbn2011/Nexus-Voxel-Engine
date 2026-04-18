@@ -32,15 +32,15 @@ public:
      * @param chunkZ 区块 Z 坐标
      * @return 区块指针，如果区块不存在则返回 nullptr
      */
-    Chunk* getChunk(i32 chunkX, i32 chunkZ);
-    
+    std::shared_ptr<Chunk> getChunk(i32 chunkX, i32 chunkZ);
+
     /**
      * @brief 加载区块
      * @param chunkX 区块 X 坐标
      * @param chunkZ 区块 Z 坐标
-     * @return 区块指针，如果加载失败则返回错误
+     * @return 区块，如果加载失败则返回错误
      */
-    Result<Chunk*, WorldError> loadChunk(i32 chunkX, i32 chunkZ);
+    Result<std::shared_ptr<Chunk>, WorldError> loadChunk(i32 chunkX, i32 chunkZ);
     
     /**
      * @brief 卸载区块
@@ -125,7 +125,7 @@ private:
         }
     };
 
-    std::unordered_map<ChunkKey, UniquePtr<Chunk>, ChunkKeyHash> m_chunks; ///< 区块哈希表
+    std::unordered_map<ChunkKey, std::shared_ptr<Chunk>, ChunkKeyHash> m_chunks; ///< 区块哈希表
 };
 
 } // namespace nve::world

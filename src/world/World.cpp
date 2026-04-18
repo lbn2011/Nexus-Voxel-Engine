@@ -16,15 +16,12 @@ World::World() {
  * @param chunkZ 区块 Z 坐标
  * @return 区块
  */
-Chunk* World::getChunk(i32 chunkX, i32 chunkZ) {
+std::shared_ptr<Chunk> World::getChunk(i32 chunkX, i32 chunkZ) {
     auto it = m_chunks.find({chunkX, chunkZ});
     if (it != m_chunks.end()) {
-        // 移除高频调用的调试日志
         // NVE_CORE_DEBUG("Retrieved existing chunk at ({}, {})", chunkX, chunkZ);
-        return it->second.get();
+        return it->second;
     }
-    // 移除高频调用的调试日志
-    // NVE_CORE_DEBUG("Chunk at ({}, {}) not found", chunkX, chunkZ);
     return nullptr;
 }
 
@@ -34,19 +31,18 @@ Chunk* World::getChunk(i32 chunkX, i32 chunkZ) {
  * @param chunkZ 区块 Z 坐标
  * @return 区块
  */
-Result<Chunk*, WorldError> World::loadChunk(i32 chunkX, i32 chunkZ) {
+Result<std::shared_ptr<Chunk>, WorldError> World::loadChunk(i32 chunkX, i32 chunkZ) {
     ChunkKey key = {chunkX, chunkZ};
     auto it = m_chunks.find(key);
     if (it != m_chunks.end()) {
-        // 移除高频调用的调试日志
         // NVE_CORE_DEBUG("Chunk at ({}, {}) already loaded, returning existing chunk", chunkX, chunkZ);
-        return it->second.get();
+        return it->second;
     }
     NVE_CORE_INFO("Loading new chunk at ({}, {})", chunkX, chunkZ);
     try {
-        auto chunk = std::make_unique<Chunk>(chunkX, chunkZ);
-        Chunk* ptr = chunk.get();
-        m_chunks[key] = std::move(chunk);
+        auto chunk = std::make_shared<Chunk>(chunkX, chunkZ);
+        auto ptr = chunk;
+        m_chunks[key] = ptr;
         NVE_CORE_INFO("Chunk at ({}, {}) loaded successfully, total chunks: {}", chunkX, chunkZ, m_chunks.size());
         return ptr;
     } catch (const std::bad_alloc& e) {

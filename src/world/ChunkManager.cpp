@@ -107,48 +107,52 @@ void ChunkManager::update(const glm::vec3& playerPosition) {
                 NVE_CORE_INFO("Loading new chunk ({}, {})", x, z);
                 auto chunkResult = world_.loadChunk(x, z);
                 if (chunkResult) {
-                    chunk = *chunkResult;
-                } else {
-                    NVE_CORE_ERROR("Failed to load chunk ({}, {}): {}", x, z, static_cast<int>(chunkResult.error()));
-                    continue;
-                }
+                    // chunk is a shared_ptr now
+                    auto sharedChunk = *chunkResult;
+                    chunk = sharedChunk.get();
 
-                {
-                    std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
-                    chunkTaskDataMap_[key] = std::make_unique<ChunkTaskData>(x, z, chunk);
-                }
+                    // Create task data holding shared_ptr to chunk to extend its lifetime while task runs
+                    auto taskDataPtr = std::make_shared<ChunkTaskData>(x, z, sharedChunk);
 
-                auto task = [&worldGenerator = worldGenerator_, x, z, key, &chunkTaskDataMap = chunkTaskDataMap_, &chunkTaskDataMutex = chunkTaskDataMutex_]() {
-                    ChunkTaskData* taskData = nullptr;
                     {
-                        std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
-                        auto it = chunkTaskDataMap.find(key);
-                        if (it != chunkTaskDataMap.end()) {
-                            taskData = it->second.get();
-                        }
+                        std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
+                        chunkTaskDataMap_[key] = taskDataPtr;
                     }
 
-                    if (taskData && taskData->chunk) {
+                    // Pack needed data to avoid locking the map inside the task and to avoid repeated lookups.
+                    auto taskDataForTask = taskDataPtr; // shared_ptr copy
+
+                    auto task = [taskDataForTask = std::move(taskDataForTask), &worldGenerator = worldGenerator_, x, z]() mutable {
+                        // If chunk expired or null, skip
+                        if (!taskDataForTask || !taskDataForTask->chunk) {
+                            return;
+                        }
+
+                        // Generate all sections; access chunk via shared_ptr
                         for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
-                            ChunkSection* section = taskData->chunk->getSection(sectionY);
+                            ChunkSection* section = taskDataForTask->chunk->getSection(sectionY);
                             if (section) {
                                 worldGenerator.generateSection(*section, x, static_cast<i32>(sectionY), z);
                             }
                         }
 
                         {
-                            std::lock_guard<std::mutex> lock(taskData->mutex);
-                            taskData->generated = true;
+                            std::lock_guard<std::mutex> lock(taskDataForTask->mutex);
+                            taskDataForTask->generated = true;
                         }
-                    }
-                };
+                    };
 
-                TaskSystem::getInstance().submit(task);
+                    TaskSystem::getInstance().submit(task);
+                } else {
+                    NVE_CORE_ERROR("Failed to load chunk ({}, {}): {}", x, z, static_cast<int>(chunkResult.error()));
+                    continue;
+                }
             } else {
-                // 检查是否需要创建任务数据
+                // chunk exists; get shared_ptr from world and create task data if missing
+                auto sharedChunk = world_.getChunk(x, z);
                 std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
                 if (!chunkTaskDataMap_.contains(key)) {
-                    chunkTaskDataMap_[key] = std::make_unique<ChunkTaskData>(x, z, chunk);
+                    chunkTaskDataMap_[key] = std::make_shared<ChunkTaskData>(x, z, sharedChunk);
                 }
             }
         }
@@ -161,8 +165,8 @@ void ChunkManager::update(const glm::vec3& playerPosition) {
         for (const auto& [key, taskData] : chunkTaskDataMap_) {
             i32 x = static_cast<i32>(key >> 32);
             i32 z = static_cast<i32>(key & 0xFFFFFFFF);
-            Chunk* chunk = world_.getChunk(x, z);
-            if (!chunk) {
+            auto chunkPtr = world_.getChunk(x, z);
+            if (!chunkPtr) {
                 keysToRemove.push_back(key);
             }
         }
