@@ -29,6 +29,8 @@ public:
     [[nodiscard]] bool isLightingDirty() const noexcept { return m_isLightingDirty; }
     void setLightingDirty(bool dirty) noexcept { m_isLightingDirty = dirty; }
 
+    void clear() noexcept;
+
 private:
     [[nodiscard]] constexpr static u32 index(u8 x, u8 y, u8 z) noexcept {
         // Ensure coordinates are within bounds

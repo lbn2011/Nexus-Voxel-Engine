@@ -1,5 +1,6 @@
 #include "world/Chunk.hpp"
 #include "core/LogManager.hpp"
+#include "core/ChunkPool.hpp"
 
 namespace nve::world {
 
@@ -8,12 +9,55 @@ namespace nve::world {
  * @param x 区块 X 坐标
  * @param z 区块 Z 坐标
  */
-Chunk::Chunk(i32 x, i32 z) : m_chunkX(x), m_chunkZ(z) {
+Chunk::Chunk(i32 x, i32 z) : m_chunkX(x), m_chunkZ(z), m_refCount(0) {
     NVE_CORE_INFO("Creating chunk at ({}, {})", x, z);
     for (auto& section : m_sections) {
         section = std::make_unique<ChunkSection>();
     }
     NVE_CORE_INFO("Chunk at ({}, {}) created with {} sections", x, z, SECTION_COUNT);
+}
+
+Chunk::~Chunk() {
+    NVE_CORE_INFO("Destroying chunk at ({}, {})", m_chunkX, m_chunkZ);
+}
+
+void Chunk::retain() noexcept {
+#ifdef NVE_INTRUSIVE_REFCOUNT_ATOMIC
+    m_refCount.fetch_add(1, std::memory_order_relaxed);
+#else
+    ++m_refCount;
+#endif
+}
+
+void Chunk::release() noexcept {
+    size_t newCount;
+#ifdef NVE_INTRUSIVE_REFCOUNT_ATOMIC
+    newCount = m_refCount.fetch_sub(1, std::memory_order_release) - 1;
+    if (newCount == 0) {
+        std::atomic_thread_fence(std::memory_order_acquire);
+        nve::core::ChunkPool::getInstance().release(this);
+    }
+#else
+    newCount = --m_refCount;
+    if (newCount == 0) {
+        nve::core::ChunkPool::getInstance().release(this);
+    }
+#endif
+}
+
+void Chunk::resetForReuse(i32 x, i32 z) {
+    NVE_CORE_DEBUG("Resetting chunk for reuse at ({}, {})", x, z);
+    m_chunkX = x;
+    m_chunkZ = z;
+    m_refCount = 0;
+    
+    for (auto& section : m_sections) {
+        if (section) {
+            section->clear();
+        } else {
+            section = std::make_unique<ChunkSection>();
+        }
+    }
 }
 
 /**
@@ -27,8 +71,6 @@ ChunkSection* Chunk::getSection(u32 sectionY) {
             sectionY, SECTION_COUNT - 1, m_chunkX, m_chunkZ);
         return nullptr;
     }
-    // 移除高频调用的调试日志
-    // NVE_CORE_DEBUG("Getting section {} for chunk ({}, {})", sectionY, m_chunkX, m_chunkZ);
     return m_sections[sectionY].get();
 }
 
@@ -43,8 +85,6 @@ const ChunkSection* Chunk::getSection(u32 sectionY) const {
             sectionY, SECTION_COUNT - 1, m_chunkX, m_chunkZ);
         return nullptr;
     }
-    // 移除高频调用的调试日志
-    // NVE_CORE_DEBUG("Getting section {} for chunk ({}, {})", sectionY, m_chunkX, m_chunkZ);
     return m_sections[sectionY].get();
 }
 
@@ -63,11 +103,7 @@ u8 Chunk::getBlockId(i32 x, i32 y, i32 z) const {
     }
     u32 sectionY = y / ChunkSection::SIZE_Y;
     u32 localY = y % ChunkSection::SIZE_Y;
-    u8 blockId = m_sections[sectionY]->getBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z));
-    // 移除高频调用的调试日志
-    // NVE_CORE_DEBUG("Getting block at ({}, {}, {}) in chunk ({}, {}): block ID = {}", 
-    //     x, y, z, m_chunkX, m_chunkZ, blockId);
-    return blockId;
+    return m_sections[sectionY]->getBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z));
 }
 
 /**
@@ -86,7 +122,6 @@ void Chunk::setBlockId(i32 x, i32 y, i32 z, u8 id) {
     u32 sectionY = y / ChunkSection::SIZE_Y;
     u32 localY = y % ChunkSection::SIZE_Y;
     m_sections[sectionY]->setBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z), id);
-    // 将 INFO 级别日志改为 DEBUG 级别
     NVE_CORE_DEBUG("Setting block at ({}, {}, {}) in chunk ({}, {}) to ID = {}", 
         x, y, z, m_chunkX, m_chunkZ, id);
 }

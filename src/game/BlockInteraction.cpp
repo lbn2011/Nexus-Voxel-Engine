@@ -34,7 +34,7 @@ RayHit BlockInteraction::rayCast(
         u8 localZ = static_cast<u8>(worldZ & 0xF);
         
         if (localY >= 0 && localY < 16) {
-            auto* chunk = world.getChunk(chunkX, chunkZ);
+            auto chunk = world.getChunk(chunkX, chunkZ);
             if (chunk) {
                 u8 blockId = chunk->getBlockId(localX, localY, localZ);
                 if (blockId != 0) {
@@ -94,7 +94,7 @@ bool BlockInteraction::placeBlock(
     
     if (localY < 0 || localY >= 16) return false;
     
-    auto* chunk = world.getChunk(chunkX, chunkZ);
+    auto chunk = world.getChunk(chunkX, chunkZ);
     if (!chunk) {
         auto chunkResult = world.loadChunk(chunkX, chunkZ);
         if (chunkResult) {
@@ -121,7 +121,7 @@ bool BlockInteraction::breakBlock(
     
     if (!hit.hit) return false;
     
-    auto* chunk = world.getChunk(hit.chunkX, hit.chunkZ);
+    auto chunk = world.getChunk(hit.chunkX, hit.chunkZ);
     if (!chunk) return false;
     
     chunk->setBlockId(hit.blockX, hit.blockY, hit.blockZ, 0);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/IntrusivePtr.hpp"
 #include "world/Chunk.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
@@ -18,12 +19,12 @@ namespace world {
 struct ChunkTaskData {
     i32 x;
     i32 z;
-    Chunk* chunk;
+    nve::core::IntrusivePtr<Chunk> chunk;
     bool generated;
     bool meshed;
     renderer::ChunkMesh combinedMesh;
     std::mutex mutex;
-    ChunkTaskData(i32 x_, i32 z_, Chunk* chunk_) : x(x_), z(z_), chunk(chunk_), generated(false), meshed(false) {}
+    ChunkTaskData(i32 x_, i32 z_, nve::core::IntrusivePtr<Chunk> chunk_) : x(x_), z(z_), chunk(std::move(chunk_)), generated(false), meshed(false) {}
 };
 
 // LRU 缓存实现
@@ -113,7 +114,7 @@ private:
     size_t cacheCapacity_;
     std::unique_ptr<LRUCache<i64, std::pair<nve::rhi::Buffer, nve::rhi::Buffer>>> chunkBuffers_;
     std::unordered_map<i64, u32> chunkIndexCounts_;
-    std::unordered_map<i64, std::unique_ptr<ChunkTaskData>> chunkTaskDataMap_;
+    std::unordered_map<i64, std::shared_ptr<ChunkTaskData>> chunkTaskDataMap_;
     mutable std::mutex chunkTaskDataMutex_;
 
 public:

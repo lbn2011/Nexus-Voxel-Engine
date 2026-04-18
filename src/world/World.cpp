@@ -1,5 +1,6 @@
 #include "world/World.hpp"
 #include "core/LogManager.hpp"
+#include "core/ChunkPool.hpp"
 
 namespace nve::world {
 
@@ -16,13 +17,12 @@ World::World() {
  * @param chunkZ 区块 Z 坐标
  * @return 区块
  */
-std::shared_ptr<Chunk> World::getChunk(i32 chunkX, i32 chunkZ) {
+nve::core::IntrusivePtr<Chunk> World::getChunk(i32 chunkX, i32 chunkZ) {
     auto it = m_chunks.find({chunkX, chunkZ});
     if (it != m_chunks.end()) {
-        // NVE_CORE_DEBUG("Retrieved existing chunk at ({}, {})", chunkX, chunkZ);
         return it->second;
     }
-    return nullptr;
+    return {}; // 返回空的 IntrusivePtr
 }
 
 /**
@@ -31,20 +31,18 @@ std::shared_ptr<Chunk> World::getChunk(i32 chunkX, i32 chunkZ) {
  * @param chunkZ 区块 Z 坐标
  * @return 区块
  */
-Result<std::shared_ptr<Chunk>, WorldError> World::loadChunk(i32 chunkX, i32 chunkZ) {
+Result<nve::core::IntrusivePtr<Chunk>, WorldError> World::loadChunk(i32 chunkX, i32 chunkZ) {
     ChunkKey key = {chunkX, chunkZ};
     auto it = m_chunks.find(key);
     if (it != m_chunks.end()) {
-        // NVE_CORE_DEBUG("Chunk at ({}, {}) already loaded, returning existing chunk", chunkX, chunkZ);
         return it->second;
     }
     NVE_CORE_INFO("Loading new chunk at ({}, {})", chunkX, chunkZ);
     try {
-        auto chunk = std::make_shared<Chunk>(chunkX, chunkZ);
-        auto ptr = chunk;
-        m_chunks[key] = ptr;
+        auto chunk = nve::core::ChunkPool::getInstance().acquire(chunkX, chunkZ);
+        m_chunks[key] = chunk;
         NVE_CORE_INFO("Chunk at ({}, {}) loaded successfully, total chunks: {}", chunkX, chunkZ, m_chunks.size());
-        return ptr;
+        return chunk;
     } catch (const std::bad_alloc& e) {
         NVE_CORE_ERROR("Failed to allocate memory for chunk at ({}, {}): {}", chunkX, chunkZ, e.what());
         return std::unexpected(WorldError::OutOfMemory);
@@ -80,22 +78,18 @@ void World::unloadChunk(i32 chunkX, i32 chunkZ) {
 void World::unloadDistantChunks(i32 playerChunkX, i32 playerChunkZ, i32 viewDistance) {
     std::vector<ChunkKey> chunksToUnload;
     
-    // 遍历所有加载的区块
     for (const auto& [key, chunk] : m_chunks) {
         i32 chunkX = key.x;
         i32 chunkZ = key.z;
         
-        // 计算区块与玩家的距离
         i32 distanceX = std::abs(chunkX - playerChunkX);
         i32 distanceZ = std::abs(chunkZ - playerChunkZ);
         
-        // 如果距离超过视距，标记为卸载
         if (distanceX > viewDistance || distanceZ > viewDistance) {
             chunksToUnload.push_back(key);
         }
     }
     
-    // 卸载标记的区块
     for (const auto& key : chunksToUnload) {
         unloadChunk(key.x, key.z);
     }
@@ -116,15 +110,8 @@ u8 World::getBlockId(i32 worldX, i32 worldY, i32 worldZ) const {
     
     auto it = m_chunks.find({chunkX, chunkZ});
     if (it != m_chunks.end()) {
-        u8 blockId = it->second->getBlockId(localX, worldY, localZ);
-        // 移除高频调用的调试日志
-        // NVE_CORE_DEBUG("Getting block at world position ({}, {}, {}), chunk ({}, {}), local ({}, {}): block ID = {}", 
-        //     worldX, worldY, worldZ, chunkX, chunkZ, localX, localZ, blockId);
-        return blockId;
+        return it->second->getBlockId(localX, worldY, localZ);
     }
-    // 移除高频调用的调试日志
-    // NVE_CORE_DEBUG("Chunk at ({}, {}) not found for block at ({}, {}, {}), returning air", 
-    //     chunkX, chunkZ, worldX, worldY, worldZ);
     return 0;
 }
 
@@ -143,7 +130,6 @@ void World::setBlockId(i32 worldX, i32 worldY, i32 worldZ, u8 id) {
     
     auto it = m_chunks.find({chunkX, chunkZ});
     if (it != m_chunks.end()) {
-        // 将 INFO 级别日志改为 DEBUG 级别
         NVE_CORE_DEBUG("Setting block at world position ({}, {}, {}), chunk ({}, {}), local ({}, {}) to ID = {}", 
             worldX, worldY, worldZ, chunkX, chunkZ, localX, localZ, id);
         it->second->setBlockId(localX, worldY, localZ, id);

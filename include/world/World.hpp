@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.hpp"
+#include "core/IntrusivePtr.hpp"
 #include "world/Chunk.hpp"
 #include <unordered_map>
 #include <memory>
@@ -32,7 +33,7 @@ public:
      * @param chunkZ 区块 Z 坐标
      * @return 区块指针，如果区块不存在则返回 nullptr
      */
-    std::shared_ptr<Chunk> getChunk(i32 chunkX, i32 chunkZ);
+    nve::core::IntrusivePtr<Chunk> getChunk(i32 chunkX, i32 chunkZ);
 
     /**
      * @brief 加载区块
@@ -40,7 +41,7 @@ public:
      * @param chunkZ 区块 Z 坐标
      * @return 区块，如果加载失败则返回错误
      */
-    Result<std::shared_ptr<Chunk>, WorldError> loadChunk(i32 chunkX, i32 chunkZ);
+    Result<nve::core::IntrusivePtr<Chunk>, WorldError> loadChunk(i32 chunkX, i32 chunkZ);
     
     /**
      * @brief 卸载区块
@@ -125,7 +126,7 @@ private:
         }
     };
 
-    std::unordered_map<ChunkKey, std::shared_ptr<Chunk>, ChunkKeyHash> m_chunks; ///< 区块哈希表
+    std::unordered_map<ChunkKey, nve::core::IntrusivePtr<Chunk>, ChunkKeyHash> m_chunks; ///< 区块哈希表
 };
 
 } // namespace nve::world
