@@ -41,21 +41,14 @@ void ChunkManager::initialize() {
             }
 
             i64 key = (static_cast<i64>(x) << 32) | static_cast<u32>(z);
+            std::shared_ptr<ChunkTaskData> taskData;
             {
                 std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
-                chunkTaskDataMap_[key] = std::make_shared<ChunkTaskData>(x, z, chunk);
+                taskData = std::make_shared<ChunkTaskData>(x, z, chunk);
+                chunkTaskDataMap_[key] = taskData;
             }
 
-            auto task = [&worldGenerator = worldGenerator_, x, z, key, &chunkTaskDataMap = chunkTaskDataMap_, &chunkTaskDataMutex = chunkTaskDataMutex_]() {
-                std::shared_ptr<ChunkTaskData> taskData = nullptr;
-                {
-                    std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
-                    auto it = chunkTaskDataMap.find(key);
-                    if (it != chunkTaskDataMap.end()) {
-                        taskData = it->second;
-                    }
-                }
-
+            auto task = [taskData, &worldGenerator = worldGenerator_, x, z]() {
                 if (taskData && taskData->chunk) {
                     for (u32 sectionY = 0; sectionY < Chunk::SECTION_COUNT; sectionY++) {
                         ChunkSection* section = taskData->chunk->getSection(sectionY);
@@ -64,14 +57,8 @@ void ChunkManager::initialize() {
                         }
                     }
 
-                    {
-                        std::lock_guard<std::mutex> lock(chunkTaskDataMutex);
-                        auto it = chunkTaskDataMap.find(key);
-                        if (it != chunkTaskDataMap.end()) {
-                            std::lock_guard<std::mutex> taskLock(it->second->mutex);
-                            it->second->generated = true;
-                        }
-                    }
+                    std::lock_guard<std::mutex> taskLock(taskData->mutex);
+                    taskData->generated = true;
                 }
             };
 
@@ -166,14 +153,14 @@ void ChunkManager::update(const glm::vec3& playerPosition) {
 }
 
 void ChunkManager::processChunkMeshing() {
-    std::vector<ChunkTaskData*> tasksToProcess;
+    std::vector<std::shared_ptr<ChunkTaskData>> tasksToProcess;
     
     {
         std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
         for (auto& [key, taskData] : chunkTaskDataMap_) {
             std::lock_guard<std::mutex> taskLock(taskData->mutex);
             if (taskData->generated && !taskData->meshed) {
-                tasksToProcess.push_back(taskData.get());
+                tasksToProcess.push_back(taskData);
                 taskData->meshed = true;
             }
         }
@@ -211,14 +198,14 @@ void ChunkManager::processChunkMeshing() {
 }
 
 void ChunkManager::collectRenderData(std::vector<renderer::BlockVertex>& batchVertices, std::vector<u32>& batchIndices, int& renderedChunks) {
-    std::vector<ChunkTaskData*> meshedChunks;
+    std::vector<std::shared_ptr<ChunkTaskData>> meshedChunks;
     
     {
         std::lock_guard<std::mutex> lock(chunkTaskDataMutex_);
         for (const auto& [key, taskData] : chunkTaskDataMap_) {
             std::lock_guard<std::mutex> taskLock(taskData->mutex);
             if (taskData->meshed && !taskData->combinedMesh.vertices.empty()) {
-                meshedChunks.push_back(taskData.get());
+                meshedChunks.push_back(taskData);
             }
         }
     }

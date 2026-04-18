@@ -3,6 +3,7 @@
 #include "world/WorldGenerator.hpp"
 #include "renderer/ChunkMeshBuilder.hpp"
 #include "core/LogManager.hpp"
+#include "core/IntrusivePtr.hpp"
 #include <gtest/gtest.h>
 
 namespace nve {
@@ -42,34 +43,34 @@ TEST_F(ChunkManagerTests, TestChunkLoading) {
     // Test loading a chunk
     auto result = world_->loadChunk(0, 0);
     EXPECT_TRUE(result.has_value());
-    EXPECT_NE(result.value(), nullptr);
+    EXPECT_TRUE(result.value() != nullptr);
     
     // Test getting the loaded chunk
-    Chunk* chunk = world_->getChunk(0, 0);
-    EXPECT_NE(chunk, nullptr);
+    auto chunk = world_->getChunk(0, 0);
+    EXPECT_TRUE(chunk != nullptr);
 }
 
 TEST_F(ChunkManagerTests, TestChunkUnloading) {
     // Load a chunk
     world_->loadChunk(0, 0);
-    EXPECT_NE(world_->getChunk(0, 0), nullptr);
+    EXPECT_TRUE(world_->getChunk(0, 0) != nullptr);
     
     // Unload the chunk
     world_->unloadChunk(0, 0);
-    EXPECT_EQ(world_->getChunk(0, 0), nullptr);
+    EXPECT_TRUE(world_->getChunk(0, 0) == nullptr);
 }
 
 TEST_F(ChunkManagerTests, TestOutOfBoundsChunkAccess) {
     // Test getting a non-existent chunk
-    Chunk* chunk = world_->getChunk(999999, 999999);
-    EXPECT_EQ(chunk, nullptr);
+    auto chunk = world_->getChunk(999999, 999999);
+    EXPECT_TRUE(chunk == nullptr);
 }
 
 TEST_F(ChunkManagerTests, TestChunkSectionBoundsChecking) {
     // Load a chunk
     auto result = world_->loadChunk(0, 0);
     ASSERT_TRUE(result.has_value());
-    Chunk* chunk = result.value();
+    auto chunk = result.value();
     
     // Test getting a valid section
     ChunkSection* section = chunk->getSection(0);
@@ -84,7 +85,7 @@ TEST_F(ChunkManagerTests, TestBlockIdAccess) {
     // Load a chunk
     auto result = world_->loadChunk(0, 0);
     ASSERT_TRUE(result.has_value());
-    Chunk* chunk = result.value();
+    auto chunk = result.value();
     
     // Test setting and getting a block ID
     chunk->setBlockId(0, 0, 0, 1); // Set block ID 1 at (0, 0, 0)
