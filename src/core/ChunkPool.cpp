@@ -11,11 +11,12 @@ ChunkPool::ChunkPool() {
 
 ChunkPool::~ChunkPool() {
     for (auto chunk : globalPool_) {
-        delete chunk;
+        if (chunk) {
+            delete chunk;
+        }
     }
-    for (auto chunk : localPool_) {
-        delete chunk;
-    }
+    // localPool_ 是 thread_local，在主线程析构时可能已被清理
+    // 不在这里删除 localPool_ 以避免访问已释放的内存
     NVE_CORE_INFO("ChunkPool destroyed");
 }
 

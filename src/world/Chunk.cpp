@@ -88,6 +88,34 @@ const ChunkSection* Chunk::getSection(u32 sectionY) const {
     return m_sections[sectionY].get();
 }
 
+ChunkSection* Chunk::getValidSection(u32 sectionY) {
+    if (sectionY >= SECTION_COUNT) {
+        NVE_CORE_WARN("Attempt to get section {} out of bounds (max: {}) for chunk ({}, {})", 
+            sectionY, SECTION_COUNT - 1, m_chunkX, m_chunkZ);
+        return nullptr;
+    }
+    auto& section = m_sections[sectionY];
+    if (!section) {
+        NVE_CORE_ERROR("Chunk section at Y = {} is null in chunk ({}, {})", sectionY, m_chunkX, m_chunkZ);
+        return nullptr;
+    }
+    return section.get();
+}
+
+const ChunkSection* Chunk::getValidSection(u32 sectionY) const {
+    if (sectionY >= SECTION_COUNT) {
+        NVE_CORE_WARN("Attempt to get section {} out of bounds (max: {}) for chunk ({}, {})", 
+            sectionY, SECTION_COUNT - 1, m_chunkX, m_chunkZ);
+        return nullptr;
+    }
+    const auto& section = m_sections[sectionY];
+    if (!section) {
+        NVE_CORE_ERROR("Chunk section at Y = {} is null in chunk ({}, {})", sectionY, m_chunkX, m_chunkZ);
+        return nullptr;
+    }
+    return section.get();
+}
+
 /**
  * @brief 获取方块 ID
  * @param x X 坐标
@@ -103,7 +131,11 @@ u8 Chunk::getBlockId(i32 x, i32 y, i32 z) const {
     }
     u32 sectionY = y / ChunkSection::SIZE_Y;
     u32 localY = y % ChunkSection::SIZE_Y;
-    return m_sections[sectionY]->getBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z));
+    const auto* section = getValidSection(sectionY);
+    if (!section) {
+        return 0;
+    }
+    return section->getBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z));
 }
 
 /**
@@ -121,7 +153,11 @@ void Chunk::setBlockId(i32 x, i32 y, i32 z, u8 id) {
     }
     u32 sectionY = y / ChunkSection::SIZE_Y;
     u32 localY = y % ChunkSection::SIZE_Y;
-    m_sections[sectionY]->setBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z), id);
+    auto* section = getValidSection(sectionY);
+    if (!section) {
+        return;
+    }
+    section->setBlockId(static_cast<u8>(x), static_cast<u8>(localY), static_cast<u8>(z), id);
     NVE_CORE_DEBUG("Setting block at ({}, {}, {}) in chunk ({}, {}) to ID = {}", 
         x, y, z, m_chunkX, m_chunkZ, id);
 }

@@ -58,6 +58,10 @@ public:
     void deallocate(T* ptr) {
         std::lock_guard<std::mutex> lock(m_mutex);
 
+        if (!ptr) {
+            return;
+        }
+
         // 调用析构函数
         ptr->~T();
         

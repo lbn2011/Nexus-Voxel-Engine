@@ -1,436 +1,236 @@
 #include "physics/PhysicsEngine.hpp"
 #include "core/LogManager.hpp"
+#include <algorithm>
+#include <cmath>
 
 namespace nve {
 
 namespace physics {
 
-/**
- * @brief Collider 构造函数
- * @param position 碰撞器位置
- * @param size 碰撞器大小
- * @param rotation 碰撞器旋转
- */
-Collider::Collider(const glm::vec3& position, const glm::vec3& size, const glm::vec3& rotation) 
-    : position(position), size(size), rotation(rotation) {
+// ============================================
+// PhysicsEngine 实现
+// ============================================
+
+PhysicsEngine::PhysicsEngine(float gravity, float airResistance)
+    : m_world(nullptr)
+    , m_gravity(gravity)
+    , m_airResistance(airResistance) {
+    NVE_CORE_INFO("PhysicsEngine created with gravity = {} and airResistance = {}", gravity, airResistance);
 }
 
-/**
- * @brief 获取碰撞器位置
- * @return 位置
- */
-const glm::vec3& Collider::getPosition() const {
-    return position;
+void PhysicsEngine::setWorld(world::World* world) noexcept {
+    m_world = world;
 }
 
-/**
- * @brief 获取碰撞器大小
- * @return 大小
- */
-const glm::vec3& Collider::getSize() const {
-    return size;
+size_t PhysicsEngine::createEntity(
+    const glm::vec3& position,
+    const glm::vec3& size,
+    float gravityScale,
+    bool isStatic
+) {
+    PhysicsEntity entity;
+    entity.position = position;
+    entity.velocity = glm::vec3(0.0f);
+    entity.size = size;
+    entity.gravityScale = gravityScale;
+    entity.isOnGround = false;
+    entity.isStatic = isStatic;
+    m_entities.push_back(entity);
+    NVE_CORE_DEBUG("Created physics entity at position ({}, {}, {})", position.x, position.y, position.z);
+    return m_entities.size() - 1;
 }
 
-/**
- * @brief 获取碰撞器旋转
- * @return 旋转
- */
-const glm::vec3& Collider::getRotation() const {
-    return rotation;
-}
-
-/**
- * @brief 设置碰撞器位置
- * @param pos 新位置
- */
-void Collider::setPosition(const glm::vec3& pos) {
-    position = pos;
-}
-
-/**
- * @brief 设置碰撞器大小
- * @param s 新大小
- */
-void Collider::setSize(const glm::vec3& s) {
-    size = s;
-}
-
-/**
- * @brief 设置碰撞器旋转
- * @param rot 新旋转
- */
-void Collider::setRotation(const glm::vec3& rot) {
-    rotation = rot;
-}
-
-/**
- * @brief 检查是否与另一个碰撞器相交
- * @param other 另一个碰撞器
- * @return 是否相交
- */
-bool Collider::intersects(const Collider& other) const {
-    // 简化的 AABB 碰撞检测
-    glm::vec3 min1 = position - size / 2.0f;
-    glm::vec3 max1 = position + size / 2.0f;
-    glm::vec3 min2 = other.position - other.size / 2.0f;
-    glm::vec3 max2 = other.position + other.size / 2.0f;
-    
-    return (min1.x < max2.x && max1.x > min2.x) &&
-           (min1.y < max2.y && max1.y > min2.y) &&
-           (min1.z < max2.z && max1.z > min2.z);
-}
-
-/**
- * @brief 检查是否包含某个点
- * @param point 点坐标
- * @return 是否包含
- */
-bool Collider::contains(const glm::vec3& point) const {
-    glm::vec3 min = position - size / 2.0f;
-    glm::vec3 max = position + size / 2.0f;
-    
-    return point.x >= min.x && point.x <= max.x &&
-           point.y >= min.y && point.y <= max.y &&
-           point.z >= min.z && point.z <= max.z;
-}
-
-/**
- * @brief RigidBody 构造函数
- * @param position 刚体位置
- * @param mass 刚体质量
- * @param isStatic 是否为静态物体
- */
-RigidBody::RigidBody(const glm::vec3& position, float mass, bool isStatic) 
-    : position(position), velocity(0), acceleration(0), force(0),
-      mass(mass), friction(0.99f), isStatic(isStatic), collider(nullptr) {
-}
-
-/**
- * @brief RigidBody 析构函数
- */
-RigidBody::~RigidBody() {
-    if (collider) {
-        delete collider;
+void PhysicsEngine::removeEntity(size_t index) {
+    if (index < m_entities.size()) {
+        m_entities.erase(m_entities.begin() + index);
+        NVE_CORE_DEBUG("Removed physics entity at index {}", index);
     }
 }
 
-/**
- * @brief 获取刚体位置
- * @return 位置
- */
-const glm::vec3& RigidBody::getPosition() const {
-    return position;
-}
-
-/**
- * @brief 获取刚体速度
- * @return 速度
- */
-const glm::vec3& RigidBody::getVelocity() const {
-    return velocity;
-}
-
-/**
- * @brief 获取刚体加速度
- * @return 加速度
- */
-const glm::vec3& RigidBody::getAcceleration() const {
-    return acceleration;
-}
-
-/**
- * @brief 获取刚体质量
- * @return 质量
- */
-float RigidBody::getMass() const {
-    return mass;
-}
-
-/**
- * @brief 获取是否为静态物体
- * @return 是否为静态物体
- */
-bool RigidBody::getIsStatic() const {
-    return isStatic;
-}
-
-/**
- * @brief 设置刚体位置
- * @param pos 新位置
- */
-void RigidBody::setPosition(const glm::vec3& pos) {
-    position = pos;
-    if (collider) {
-        collider->setPosition(pos);
+PhysicsEntity* PhysicsEngine::getEntity(size_t index) noexcept {
+    if (index < m_entities.size()) {
+        return &m_entities[index];
     }
+    return nullptr;
 }
 
-/**
- * @brief 设置刚体速度
- * @param vel 新速度
- */
-void RigidBody::setVelocity(const glm::vec3& vel) {
-    velocity = vel;
-}
-
-/**
- * @brief 设置刚体加速度
- * @param acc 新加速度
- */
-void RigidBody::setAcceleration(const glm::vec3& acc) {
-    acceleration = acc;
-}
-
-/**
- * @brief 设置刚体质量
- * @param m 新质量
- */
-void RigidBody::setMass(float m) {
-    mass = m;
-}
-
-/**
- * @brief 设置是否为静态物体
- * @param static_ 是否为静态物体
- */
-void RigidBody::setIsStatic(bool static_) {
-    isStatic = static_;
-}
-
-/**
- * @brief 向刚体添加力
- * @param f 力向量
- */
-void RigidBody::addForce(const glm::vec3& f) {
-    force += f;
-}
-
-/**
- * @brief 清除刚体上的所有力
- */
-void RigidBody::clearForces() {
-    force = glm::vec3(0);
-}
-
-/**
- * @brief 获取刚体的碰撞器
- * @return 碰撞器指针
- */
-Collider* RigidBody::getCollider() const {
-    return collider;
-}
-
-/**
- * @brief 设置刚体的碰撞器
- * @param col 新碰撞器
- */
-void RigidBody::setCollider(Collider* col) {
-    if (collider) {
-        delete collider;
-    }
-    collider = col;
-    if (collider) {
-        collider->setPosition(position);
-    }
-}
-
-/**
- * @brief 更新刚体状态
- * @param deltaTime 时间步长
- */
-void RigidBody::update(float deltaTime) {
-    if (isStatic) return;
-    
-    // 计算加速度
-    acceleration = force / mass;
-    
-    // 更新速度
-    velocity += acceleration * deltaTime;
-    
-    // 应用摩擦力
-    velocity *= friction;
-    
-    // 更新位置
-    position += velocity * deltaTime;
-    
-    // 更新碰撞器位置
-    if (collider) {
-        collider->setPosition(position);
-    }
-    
-    // 清除力
-    clearForces();
-}
-
-/**
- * @brief PhysicsEngine 构造函数
- * @param gravity 重力加速度
- * @param airResistance 空气阻力
- */
-PhysicsEngine::PhysicsEngine(float gravity, float airResistance) 
-    : gravity(gravity), airResistance(airResistance) {
-}
-
-/**
- * @brief PhysicsEngine 析构函数
- */
-PhysicsEngine::~PhysicsEngine() {
-    for (RigidBody* body : rigidBodies) {
-        delete body;
-    }
-}
-
-/**
- * @brief 添加刚体到物理引擎
- * @param body 刚体指针
- */
-void PhysicsEngine::addRigidBody(RigidBody* body) {
-    rigidBodies.push_back(body);
-}
-
-/**
- * @brief 从物理引擎移除刚体
- * @param body 刚体指针
- */
-void PhysicsEngine::removeRigidBody(RigidBody* body) {
-    auto it = std::find(rigidBodies.begin(), rigidBodies.end(), body);
-    if (it != rigidBodies.end()) {
-        delete *it;
-        rigidBodies.erase(it);
-    }
-}
-
-/**
- * @brief 解决碰撞
- */
-void PhysicsEngine::resolveCollisions() {
-    // 简化的碰撞 resolution
-    for (size_t i = 0; i < rigidBodies.size(); ++i) {
-        RigidBody* body1 = rigidBodies[i];
-        if (body1->getIsStatic()) continue;
-        
-        for (size_t j = i + 1; j < rigidBodies.size(); ++j) {
-            RigidBody* body2 = rigidBodies[j];
-            if (body2->getIsStatic()) continue;
-            
-            if (body1->getCollider() && body2->getCollider()) {
-                if (body1->getCollider()->intersects(*body2->getCollider())) {
-                    // 简单的碰撞响应
-                    glm::vec3 normal = glm::normalize(body1->getPosition() - body2->getPosition());
-                    float depth = 0.5f * (body1->getCollider()->getSize().x + body2->getCollider()->getSize().x) - glm::distance(body1->getPosition(), body2->getPosition());
-                    
-                    if (depth > 0) {
-                        // 分离物体
-                        glm::vec3 separation = normal * depth;
-                        body1->setPosition(body1->getPosition() + separation * 0.5f);
-                        body2->setPosition(body2->getPosition() - separation * 0.5f);
-                        
-                        // 交换速度
-                        glm::vec3 temp = body1->getVelocity();
-                        body1->setVelocity(body2->getVelocity() * 0.8f);
-                        body2->setVelocity(temp * 0.8f);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * @brief 宽相碰撞检测
- */
-void PhysicsEngine::broadPhaseCollisionDetection() {
-    // 简化的宽相碰撞检测
-    dirtyBodies.clear();
-    for (size_t i = 0; i < rigidBodies.size(); ++i) {
-        if (!rigidBodies[i]->getIsStatic()) {
-            dirtyBodies.insert(i);
-        }
-    }
-}
-
-/**
- * @brief 窄相碰撞检测
- */
-void PhysicsEngine::narrowPhaseCollisionDetection() {
-    // 简化的窄相碰撞检测
-    for (size_t i : dirtyBodies) {
-        for (size_t j = 0; j < rigidBodies.size(); ++j) {
-            if (i != j) {
-                RigidBody* body1 = rigidBodies[i];
-                RigidBody* body2 = rigidBodies[j];
-                
-                if (body1->getCollider() && body2->getCollider()) {
-                    if (body1->getCollider()->intersects(*body2->getCollider())) {
-                        // 处理碰撞
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * @brief 更新物理引擎
- * @param deltaTime 时间步长
- */
 void PhysicsEngine::update(float deltaTime) {
+    if (!m_world) {
+        NVE_CORE_WARN("PhysicsEngine has no world set, skipping update");
+        return;
+    }
+
+    // 限制 deltaTime 防止物理爆炸
+    deltaTime = std::min(deltaTime, 0.1f);
+
     // 应用重力
-    for (RigidBody* body : rigidBodies) {
-        if (!body->getIsStatic()) {
-            body->addForce(glm::vec3(0, -gravity * body->getMass(), 0));
+    applyGravity(deltaTime);
+
+    // 应用空气阻力
+    applyAirResistance(deltaTime);
+
+    // 移动并检测碰撞
+    moveAndCollide(deltaTime);
+}
+
+void PhysicsEngine::setGravity(float g) noexcept {
+    m_gravity = g;
+}
+
+float PhysicsEngine::getGravity() const noexcept {
+    return m_gravity;
+}
+
+void PhysicsEngine::setAirResistance(float ar) noexcept {
+    m_airResistance = ar;
+}
+
+float PhysicsEngine::getAirResistance() const noexcept {
+    return m_airResistance;
+}
+
+size_t PhysicsEngine::getEntityCount() const noexcept {
+    return m_entities.size();
+}
+
+std::optional<VoxelShape::RayHit> PhysicsEngine::raycast(
+    const glm::vec3& origin,
+    const glm::vec3& direction,
+    float maxDistance
+) const {
+    if (m_world) {
+        return m_world->raycast(origin, direction, maxDistance);
+    }
+    return std::nullopt;
+}
+
+bool PhysicsEngine::checkGround(const glm::vec3& position, float height) const {
+    if (!m_world) {
+        return false;
+    }
+
+    // 检查脚下是否有方块
+    AABB feetAABB(
+        glm::vec3(position.x - 0.3f, position.y - 0.1f, position.z - 0.3f),
+        glm::vec3(position.x + 0.3f, position.y, position.z + 0.3f)
+    );
+
+    auto colliders = m_world->getCollisionAABBs(feetAABB);
+    return !colliders.empty();
+}
+
+// ============================================
+// 私有方法实现
+// ============================================
+
+void PhysicsEngine::applyGravity(float deltaTime) {
+    for (auto& entity : m_entities) {
+        if (entity.isStatic) {
+            continue;
+        }
+        entity.velocity.y -= m_gravity * entity.gravityScale * deltaTime;
+    }
+}
+
+void PhysicsEngine::applyAirResistance(float deltaTime) {
+    for (auto& entity : m_entities) {
+        if (entity.isStatic) {
+            continue;
+        }
+        entity.velocity *= (1.0f - m_airResistance * deltaTime);
+    }
+}
+
+void PhysicsEngine::moveAndCollide(float deltaTime) {
+    for (auto& entity : m_entities) {
+        if (entity.isStatic) {
+            continue;
+        }
+
+        // 先清除落地状态
+        bool wasOnGround = entity.isOnGround;
+        entity.isOnGround = false;
+
+        glm::vec3 movement = entity.velocity * deltaTime;
+        AABB aabb = entity.getAABB();
+
+        // 与世界碰撞
+        auto collision = m_world->moveAndCollide(aabb, movement);
+
+        if (collision.collided) {
+            // 应用碰撞校正
+            entity.position += movement + collision.correction;
+
+            // 处理各个轴的速度
+            if (collision.normal.y > 0.5f) {
+                // 落地
+                entity.velocity.y = 0.0f;
+                entity.isOnGround = true;
+            } else if (collision.normal.y < -0.5f) {
+                // 撞到头
+                entity.velocity.y = 0.0f;
+            }
+
+            if (std::abs(collision.normal.x) > 0.5f) {
+                entity.velocity.x = 0.0f;
+            }
+
+            if (std::abs(collision.normal.z) > 0.5f) {
+                entity.velocity.z = 0.0f;
+            }
+        } else {
+            // 没有碰撞，直接移动
+            entity.position += movement;
+        }
+
+        // 如果碰撞检测没有标记为在地面上，再检查
+        if (!entity.isOnGround) {
+            entity.isOnGround = checkGround(entity.position, entity.size.y);
         }
     }
-    
-    // 更新刚体
-    for (RigidBody* body : rigidBodies) {
-        body->update(deltaTime);
+}
+
+std::optional<size_t> PhysicsEngine::createEntityOnGround(
+    float x,
+    float z,
+    const glm::vec3& size,
+    float gravityScale,
+    bool isStatic,
+    float fallbackY
+) {
+    if (!m_world) {
+        NVE_CORE_WARN("PhysicsEngine has no world set, cannot create entity on ground");
+        return std::nullopt;
     }
+
+    // 确定要查询的 X, Z 方块坐标
+    i32 blockX = static_cast<i32>(std::floor(x));
+    i32 blockZ = static_cast<i32>(std::floor(z));
+
+    // 获取地面高度
+    auto groundHeight = m_world->getGroundHeight(blockX, blockZ);
     
-    // 碰撞检测和响应
-    broadPhaseCollisionDetection();
-    narrowPhaseCollisionDetection();
-    resolveCollisions();
-}
+    float spawnY;
+    if (groundHeight.has_value()) {
+        // 找到地面，在地面上生成
+        spawnY = static_cast<float>(groundHeight.value());
+        NVE_CORE_INFO("Found ground at Y = {} for position ({}, {})", spawnY, x, z);
+    } else {
+        // 没找到地面，使用备用高度
+        spawnY = fallbackY;
+        NVE_CORE_WARN("Could not find ground for position ({}, {}), using fallback Y = {}", x, z, fallbackY);
+    }
 
-/**
- * @brief 设置重力加速度
- * @param g 重力加速度
- */
-void PhysicsEngine::setGravity(float g) {
-    gravity = g;
-}
-
-/**
- * @brief 获取重力加速度
- * @return 重力加速度
- */
-float PhysicsEngine::getGravity() const {
-    return gravity;
-}
-
-/**
- * @brief 设置空气阻力
- * @param ar 空气阻力
- */
-void PhysicsEngine::setAirResistance(float ar) {
-    airResistance = ar;
-}
-
-/**
- * @brief 获取空气阻力
- * @return 空气阻力
- */
-float PhysicsEngine::getAirResistance() const {
-    return airResistance;
-}
-
-/**
- * @brief 获取所有刚体
- * @return 刚体列表
- */
-const std::vector<RigidBody*>& PhysicsEngine::getRigidBodies() const {
-    return rigidBodies;
+    // 确保实体的脚底在地面上（position 是中心位置）
+    float finalY = spawnY + size.y * 0.5f;
+    
+    // 创建实体
+    return createEntity(
+        glm::vec3(x, finalY, z),
+        size,
+        gravityScale,
+        isStatic
+    );
 }
 
 } // namespace physics

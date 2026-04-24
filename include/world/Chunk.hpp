@@ -36,6 +36,9 @@ public:
     void resetForReuse(i32 x, i32 z);
 
 private:
+    [[nodiscard]] ChunkSection* getValidSection(u32 sectionY);
+    [[nodiscard]] const ChunkSection* getValidSection(u32 sectionY) const;
+
     i32 m_chunkX;
     i32 m_chunkZ;
     Array<UniquePtr<ChunkSection>, SECTION_COUNT> m_sections;

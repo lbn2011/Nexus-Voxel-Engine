@@ -17,6 +17,8 @@
 #include "renderer/FrustumCulling.hpp"
 #include "renderer/RenderManager.hpp"
 #include "game/BlockInteraction.hpp"
+#include "physics/PhysicsEngine.hpp"
+#include "physics/BlockShapeRegistry.hpp"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <imgui.h>
@@ -147,16 +149,60 @@ int main(int argc, char* argv[]) {
         componentManager.registerComponent<ecs::AABBComponent>();
         componentManager.registerComponent<ecs::NameComponent>();
 
+        // 初始化方块形状注册表
+        auto& blockShapeRegistry = nve::physics::BlockShapeRegistry::getInstance();
+        blockShapeRegistry.initializeStandardShapes();
+        NVE_CORE_INFO("BlockShapeRegistry initialized with standard shapes");
+
+        // 初始化物理引擎
+        float gravity = config.getFloat("physics.gravity", 9.81f);
+        float airResistance = config.getFloat("physics.air_resistance", 0.01f);
+        nve::physics::PhysicsEngine physicsEngine(gravity, airResistance);
+        physicsEngine.setWorld(&world);
+        NVE_CORE_INFO("PhysicsEngine initialized with gravity = {}", gravity);
+
         // 玩家配置
-        glm::vec3 playerSpawnPosition = glm::vec3(
-            config.getFloat("player.spawn.x", 0.0f),
-            config.getFloat("player.spawn.y", 20.0f),
-            config.getFloat("player.spawn.z", 0.0f)
+        float playerSpawnX = config.getFloat("player.spawn.x", 0.0f);
+        float playerSpawnZ = config.getFloat("player.spawn.z", 0.0f);
+        float fallbackY = config.getFloat("player.spawn.fallback_y", 100.0f);
+        glm::vec3 playerSize = glm::vec3(
+            config.getFloat("player.size.x", 0.8f),
+            config.getFloat("player.size.y", 1.8f),
+            config.getFloat("player.size.z", 0.8f)
         );
-        float cameraInitialPitch = config.getFloat("camera.initial_pitch", -45.0f); // Look down at the ground
+        float cameraInitialPitch = config.getFloat("camera.initial_pitch", -15.0f); // 稍微向下看
         float cameraMovementSpeed = config.getFloat("camera.movement_speed", 10.0f);
         float cameraMouseSensitivity = config.getFloat("camera.mouse_sensitivity", 0.002f);
         String playerName = config.getString("player.name", "Player");
+
+        // 在地面上创建玩家物理实体
+        std::optional<size_t> playerPhysicsId = physicsEngine.createEntityOnGround(
+            playerSpawnX,
+            playerSpawnZ,
+            playerSize,
+            1.0f,
+            false,
+            fallbackY
+        );
+
+        // 获取玩家的实际生成位置
+        glm::vec3 playerSpawnPosition;
+        if (playerPhysicsId.has_value()) {
+            auto* playerPhysicsEntity = physicsEngine.getEntity(playerPhysicsId.value());
+            if (playerPhysicsEntity) {
+                playerSpawnPosition = playerPhysicsEntity->position;
+                NVE_CORE_INFO("Player spawned at position: ({:.1f}, {:.1f}, {:.1f})", 
+                    playerSpawnPosition.x, playerSpawnPosition.y, playerSpawnPosition.z);
+            } else {
+                // 备用位置
+                playerSpawnPosition = glm::vec3(playerSpawnX, fallbackY + playerSize.y * 0.5f, playerSpawnZ);
+                NVE_CORE_WARN("Failed to get player physics entity, using fallback position");
+            }
+        } else {
+            // 备用位置
+            playerSpawnPosition = glm::vec3(playerSpawnX, fallbackY + playerSize.y * 0.5f, playerSpawnZ);
+            NVE_CORE_WARN("Failed to create player on ground, using fallback position");
+        }
 
         ecs::Entity playerEntity = entityManager.createEntity();
         componentManager.addComponent(playerEntity, ecs::TransformComponent(playerSpawnPosition));
@@ -207,6 +253,9 @@ int main(int argc, char* argv[]) {
             float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
             lastTime = currentTime;
 
+            // 限制最大 deltaTime，防止物理爆炸
+            deltaTime = std::min(deltaTime, 0.1f);
+
             frameCount++;
             tickCount++;
             
@@ -237,12 +286,71 @@ int main(int argc, char* argv[]) {
                 NVE_CORE_INFO("Debug UI {}", showDebugUI ? "enabled" : "disabled");
             }
 
-            systemManager.update(deltaTime, entityManager, componentManager);
-
-            auto playerTransform = componentManager.getComponent<ecs::TransformComponent>(playerEntity);
-            auto playerCamera = componentManager.getComponent<ecs::CameraComponent>(playerEntity);
-            glm::vec3 cameraPos = playerTransform->position;
-            glm::vec3 cameraForward = playerCamera->front;
+            // 获取玩家物理实体并处理输入移动
+            glm::vec3 movementInput(0.0f);
+            glm::vec3 cameraPos;
+            glm::vec3 cameraForward;
+            glm::vec3 cameraRight;
+            
+            if (playerPhysicsId.has_value()) {
+                auto* playerPhysicsEntity = physicsEngine.getEntity(playerPhysicsId.value());
+                if (playerPhysicsEntity) {
+                    auto playerTransform = componentManager.getComponent<ecs::TransformComponent>(playerEntity);
+                    auto playerCamera = componentManager.getComponent<ecs::CameraComponent>(playerEntity);
+                    
+                    cameraForward = playerCamera->front;
+                    cameraRight = playerCamera->right;
+                    
+                    // 只在水平面上移动
+                    glm::vec3 forwardHorizontal = glm::normalize(glm::vec3(cameraForward.x, 0.0f, cameraForward.z));
+                    glm::vec3 rightHorizontal = glm::normalize(glm::vec3(cameraRight.x, 0.0f, cameraRight.z));
+                    
+                    // 处理 WASD 输入
+                    if (inputManager.isKeyPressed(input::Key::W)) {
+                        movementInput += forwardHorizontal;
+                    }
+                    if (inputManager.isKeyPressed(input::Key::S)) {
+                        movementInput -= forwardHorizontal;
+                    }
+                    if (inputManager.isKeyPressed(input::Key::A)) {
+                        movementInput -= rightHorizontal;
+                    }
+                    if (inputManager.isKeyPressed(input::Key::D)) {
+                        movementInput += rightHorizontal;
+                    }
+                    
+                    // 跳跃（只有在地面上才可以跳）
+                    if (inputManager.isKeyJustPressed(input::Key::Space) && playerPhysicsEntity->isOnGround) {
+                        playerPhysicsEntity->velocity.y = 8.0f; // 跳跃速度
+                        playerPhysicsEntity->isOnGround = false;
+                        NVE_CORE_DEBUG("Player jumped!");
+                    }
+                    
+                    // 应用移动速度
+                    float moveSpeed = playerPhysicsEntity->isOnGround ? 8.0f : 5.0f; // 在地面上更快
+                    if (glm::length(movementInput) > 0.0001f) {
+                        movementInput = glm::normalize(movementInput) * moveSpeed;
+                        playerPhysicsEntity->velocity.x = movementInput.x;
+                        playerPhysicsEntity->velocity.z = movementInput.z;
+                    } else {
+                        // 如果没有输入，保留一些惯性（由 PhysicsEngine 的 airResistance 处理）
+                    }
+                    
+                    // 更新物理
+                    physicsEngine.update(deltaTime);
+                    
+                    // 将物理实体的位置同步到 ECS 相机
+                    playerTransform->position = playerPhysicsEntity->position;
+                    cameraPos = playerTransform->position;
+                }
+            } else {
+                // 备用方案：使用旧的相机系统
+                systemManager.update(deltaTime, entityManager, componentManager);
+                auto playerTransform = componentManager.getComponent<ecs::TransformComponent>(playerEntity);
+                auto playerCamera = componentManager.getComponent<ecs::CameraComponent>(playerEntity);
+                cameraPos = playerTransform->position;
+                cameraForward = playerCamera->front;
+            }
 
             // 每50帧记录一次玩家位置
             if (frameCount % 50 == 0) {
@@ -306,8 +414,8 @@ int main(int argc, char* argv[]) {
             NVE_CORE_DEBUG("Rendered {} chunks this frame (batch rendering)", renderedChunks);
 
             if (showDebugUI) {
-                ImGui::Begin("Nexus Voxel Engine - Phase 2");
-                ImGui::Text("Phase 2 Complete!");
+                ImGui::Begin("Nexus Voxel Engine - Physics Update");
+                ImGui::Text("Physics System Integrated!");
                 ImGui::Separator();
                 ImGui::Text("Components:");
                 ImGui::BulletText("ECS Architecture");
@@ -316,6 +424,8 @@ int main(int argc, char* argv[]) {
                 ImGui::BulletText("Frustum Culling");
                 ImGui::BulletText("World Generation (FastNoise2)");
                 ImGui::BulletText("Block Interaction");
+                ImGui::BulletText("Physics & Collision System (New!)");
+                ImGui::BulletText("Automatic Ground Spawning (New!)");
                 ImGui::Separator();
                 ImGui::Text("Performance:");
                 ImGui::Text("FPS: %.1f", fps);
@@ -325,6 +435,22 @@ int main(int argc, char* argv[]) {
                 ImGui::Text("Player:");
                 ImGui::Text("Position: (%.1f, %.1f, %.1f)", cameraPos.x, cameraPos.y, cameraPos.z);
                 ImGui::Text("Looking at: (%.1f, %.1f, %.1f)", cameraForward.x, cameraForward.y, cameraForward.z);
+                
+                // 显示物理状态
+                if (playerPhysicsId.has_value()) {
+                    auto* playerPhysicsEntity = physicsEngine.getEntity(playerPhysicsId.value());
+                    if (playerPhysicsEntity) {
+                        ImGui::Separator();
+                        ImGui::Text("Physics:");
+                        ImGui::Text("Velocity: (%.2f, %.2f, %.2f)", 
+                            playerPhysicsEntity->velocity.x, 
+                            playerPhysicsEntity->velocity.y, 
+                            playerPhysicsEntity->velocity.z);
+                        ImGui::Text("On Ground: %s", playerPhysicsEntity->isOnGround ? "Yes" : "No");
+                        ImGui::Text("Entity Count: %zu", physicsEngine.getEntityCount());
+                    }
+                }
+                
                 ImGui::Separator();
                 ImGui::Text("World:");
                 ImGui::Text("Rendered Chunks: %d", renderedChunks);
@@ -333,6 +459,7 @@ int main(int argc, char* argv[]) {
                 ImGui::Separator();
                 ImGui::Text("Controls:");
                 ImGui::BulletText("WASD - Move");
+                ImGui::BulletText("Space - Jump (on ground only)");
                 ImGui::BulletText("Mouse - Look around");
                 ImGui::BulletText("Left Click - Break block");
                 ImGui::BulletText("Right Click - Place block");

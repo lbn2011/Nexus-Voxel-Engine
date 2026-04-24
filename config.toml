@@ -4,7 +4,7 @@ view_distance = 2
 [window]
 width = 1280
 height = 720
-title = "Nexus Voxel Engine"
+title = "Nexus Voxel Engine - Physics Update"
 
 [player]
 name = "Player"
@@ -13,17 +13,27 @@ name = "Player"
 x = 0.0
 y = 20.0
 z = 0.0
+fallback_y = 100.0
+
+[player.size]
+x = 0.8
+y = 1.8
+z = 0.8
 
 [camera]
-initial_pitch = -45.0
+initial_pitch = -15.0
 movement_speed = 10.0
-mouse_sensitivity = 0.01
+mouse_sensitivity = 0.002
+
+[physics]
+gravity = 9.81
+air_resistance = 0.02
 
 [world]
 seed = 12345
 
 [game]
-debug_ui = false
+debug_ui = true
 selected_block_id = 3
 
 

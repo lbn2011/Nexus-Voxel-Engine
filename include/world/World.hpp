@@ -3,8 +3,12 @@
 #include "core/Types.hpp"
 #include "core/IntrusivePtr.hpp"
 #include "world/Chunk.hpp"
+#include "physics/AABB.hpp"
+#include "physics/VoxelShape.hpp"
 #include <unordered_map>
 #include <memory>
+#include <vector>
+#include <optional>
 
 namespace nve::world {
 
@@ -75,6 +79,60 @@ public:
      * @param id 方块 ID
      */
     void setBlockId(i32 worldX, i32 worldY, i32 worldZ, u8 id);
+
+    // ============================================
+    // 碰撞查询方法
+    // ============================================
+
+    /**
+     * @brief 获取指定区域内的所有碰撞 AABB
+     * @param aabb 查询区域
+     * @return 碰撞 AABB 列表
+     */
+    [[nodiscard]] std::vector<nve::physics::AABB> getCollisionAABBs(const nve::physics::AABB& aabb) const;
+
+    /**
+     * @brief 获取指定位置的方块形状
+     * @param worldX 世界 X 坐标
+     * @param worldY 世界 Y 坐标
+     * @param worldZ 世界 Z 坐标
+     * @return 方块形状（已设置偏移到该方块位置）
+     */
+    [[nodiscard]] std::optional<nve::physics::VoxelShape> getBlockShape(i32 worldX, i32 worldY, i32 worldZ) const;
+
+    /**
+     * @brief 射线与方块的碰撞检测
+     * @param origin 射线起点
+     * @param direction 射线方向
+     * @param maxDistance 最大检测距离
+     * @return 碰撞结果（如果有）
+     */
+    [[nodiscard]] std::optional<nve::physics::VoxelShape::RayHit> raycast(
+        const glm::vec3& origin,
+        const glm::vec3& direction,
+        float maxDistance
+    ) const;
+
+    /**
+     * @brief 移动时的碰撞检测
+     * @param aabb 移动对象的 AABB
+     * @param movement 移动向量
+     * @return 碰撞结果
+     */
+    [[nodiscard]] nve::physics::VoxelShape::CollisionResult moveAndCollide(
+        const nve::physics::AABB& aabb,
+        const glm::vec3& movement
+    ) const;
+
+    /**
+     * @brief 获取指定位置的地面高度
+     * @param worldX 世界 X 坐标
+     * @param worldZ 世界 Z 坐标
+     * @param searchMinY 搜索的最小 Y 坐标（默认 -64，相当于 Minecraft 的最低高度）
+     * @param searchMaxY 搜索的最大 Y 坐标（默认 320）
+     * @return 地面高度（在最上面实心方块上方 +1），如果找不到合适地面则返回 std::nullopt
+     */
+    [[nodiscard]] std::optional<i32> getGroundHeight(i32 worldX, i32 worldZ, i32 searchMinY = -64, i32 searchMaxY = 320) const;
 
 private:
     /**
