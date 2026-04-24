@@ -5,20 +5,12 @@ namespace nve {
 namespace physics {
 
 // ============================================
-// 静态成员初始化
-// ============================================
-
-std::unique_ptr<BlockShapeRegistry> BlockShapeRegistry::s_instance = nullptr;
-
-// ============================================
 // 构造函数实现
 // ============================================
 
 BlockShapeRegistry& BlockShapeRegistry::getInstance() noexcept {
-    if (!s_instance) {
-        s_instance = std::make_unique<BlockShapeRegistry>();
-    }
-    return *s_instance;
+    static BlockShapeRegistry instance;
+    return instance;
 }
 
 BlockShapeRegistry::BlockShapeRegistry()

@@ -25,11 +25,10 @@ public:
 private:
     std::unordered_map<BlockId, VoxelShape> m_shapes;
     VoxelShape m_defaultShape;
-    static std::unique_ptr<BlockShapeRegistry> s_instance;
 
 public:
     // ============================================
-    // 构造函数（单件模式
+    // 构造函数（单件模式）
     // ============================================
 
     /**
@@ -76,6 +75,7 @@ public:
      */
     void clear() noexcept;
 
+private:
     // ============================================
     // 标准方块 ID 常量
     // ============================================

@@ -151,7 +151,6 @@ int main(int argc, char* argv[]) {
 
         // 初始化方块形状注册表
         auto& blockShapeRegistry = nve::physics::BlockShapeRegistry::getInstance();
-        blockShapeRegistry.initializeStandardShapes();
         NVE_CORE_INFO("BlockShapeRegistry initialized with standard shapes");
 
         // 初始化物理引擎
