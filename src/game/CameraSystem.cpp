@@ -54,7 +54,7 @@ void CameraSystem::processInput(float deltaTime, ecs::TransformComponent& transf
     if (input.isKeyPressed(input::Key::Space)) {
         transform.position += glm::vec3(0.0f, 1.0f, 0.0f) * speed;
     }
-    if (input.isKeyPressed(input::Key::LeftShift)) {
+    if (input.isKeyPressed(input::Key::LeftShift) || input.isKeyPressed(input::Key::RightShift)) {
         transform.position -= glm::vec3(0.0f, 1.0f, 0.0f) * speed;
     }
 
