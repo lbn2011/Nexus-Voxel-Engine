@@ -3,6 +3,7 @@
 #include "core/Registry.hpp"
 #include "core/Utilities.hpp"
 #include "core/ConfigManager.hpp"
+#include "core/MemoryOptimizer.hpp"
 #include "rhi/OpenGLRHI.hpp"
 #include "world/World.hpp"
 #include "world/WorldGenerator.hpp"
