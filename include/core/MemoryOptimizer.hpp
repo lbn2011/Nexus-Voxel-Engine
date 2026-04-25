@@ -136,6 +136,9 @@ private:
 public:
     MemoryOptimizer();
     ~MemoryOptimizer();
+    // 显式初始化与关闭，避免在静态构造期间使用依赖于外部系统（如日志）
+    void init();
+    void shutdown();
     
     template<typename T>
     T* intern(const T& value);

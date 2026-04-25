@@ -57,9 +57,9 @@ public:
 
 private:
     /**
-     * @brief 构造函数
+     * @brief 构造函数（初始化占位 logger）
      */
-    LogManager() = default;
+    LogManager();
     /**
      * @brief 析构函数
      */
@@ -73,7 +73,7 @@ private:
 
 } // namespace nve
 
-// 日志宏
+// 日志宏（logger 永远非空，简化实现）
 #define NVE_CORE_TRACE(...)    ::nve::LogManager::getInstance().getCoreLogger()->trace(__VA_ARGS__)
 #define NVE_CORE_DEBUG(...)    ::nve::LogManager::getInstance().getCoreLogger()->debug(__VA_ARGS__)
 #define NVE_CORE_INFO(...)     ::nve::LogManager::getInstance().getCoreLogger()->info(__VA_ARGS__)

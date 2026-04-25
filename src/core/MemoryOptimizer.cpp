@@ -9,7 +9,7 @@ namespace nve {
  * @brief 内存优化器构造函数
  */
 MemoryOptimizer::MemoryOptimizer() {
-    NVE_CORE_INFO("MemoryOptimizer initialized");
+    // 不在构造函数中记录日志，避免在静态初始化期间访问未初始化的日志系统
 }
 
 /**
@@ -17,7 +17,16 @@ MemoryOptimizer::MemoryOptimizer() {
  */
 MemoryOptimizer::~MemoryOptimizer() {
     clearAllPools();
+    // 析构时也不要直接记录日志，日志系统可能已被提前关闭
+}
+
+void MemoryOptimizer::init() {
+    NVE_CORE_INFO("MemoryOptimizer initialized");
+}
+
+void MemoryOptimizer::shutdown() {
     NVE_CORE_INFO("MemoryOptimizer destroyed");
+    clearAllPools();
 }
 
 /**

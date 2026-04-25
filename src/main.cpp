@@ -91,6 +91,9 @@ int main(int argc, char* argv[]) {
 
     LogManager::getInstance().initialize(argv[0]);
 
+    // 在日志系统初始化之后显式初始化内存优化器，避免静态构造期间的日志调用
+    g_memoryOptimizer.init();
+
     NVE_CORE_INFO("========================================");
     NVE_CORE_INFO("Nexus Voxel Engine");
     NVE_CORE_INFO("A next-generation, high-performance, moddable C++ voxel engine.");
@@ -496,6 +499,8 @@ int main(int argc, char* argv[]) {
         TaskSystem::getInstance().shutdown();
         ConfigManager::getInstance().shutdown();
         rhi.shutdown();
+        // 在关闭日志系统之前，优雅关闭内存优化器
+        g_memoryOptimizer.shutdown();
         LogManager::getInstance().shutdown();
 
         return 0;
