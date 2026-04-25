@@ -44,11 +44,11 @@ public:
     AABB(const glm::vec3& center, float halfExtent) noexcept;
 
     /**
-     * @brief 从中心点和三维半尺寸构造 AABB
+     * @brief 从中心和半尺寸构造 AABB（静态工厂函数
      * @param center 中心点
      * @param halfExtents 三维半尺寸
      */
-    AABB(const glm::vec3& center, const glm::vec3& halfExtents) noexcept;
+    static AABB fromCenterAndHalfExtents(const glm::vec3& center, const glm::vec3& halfExtents) noexcept;
 
     /**
      * @brief 拷贝构造函数

@@ -2,6 +2,7 @@
 
 #include "core/Types.hpp"
 #include <string>
+#include <filesystem>
 
 namespace nve {
 

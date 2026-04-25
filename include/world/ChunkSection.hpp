@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Types.hpp"
+#include "core/SWMRNibbleArray.hpp"
 #include <array>
 
 namespace nve::world {
@@ -29,6 +30,13 @@ public:
     [[nodiscard]] bool isLightingDirty() const noexcept { return m_isLightingDirty; }
     void setLightingDirty(bool dirty) noexcept { m_isLightingDirty = dirty; }
 
+    // 光照相关方法
+    [[nodiscard]] SWMRNibbleArray& getBlockLight() noexcept { return m_blockLight; }
+    [[nodiscard]] const SWMRNibbleArray& getBlockLight() const noexcept { return m_blockLight; }
+    
+    [[nodiscard]] SWMRNibbleArray& getSkyLight() noexcept { return m_skyLight; }
+    [[nodiscard]] const SWMRNibbleArray& getSkyLight() const noexcept { return m_skyLight; }
+
     void clear() noexcept;
 
 private:
@@ -44,6 +52,8 @@ private:
 
     Array<u8, BLOCK_COUNT> m_blockIds;
     Array<u8, BLOCK_COUNT> m_blockStates;
+    SWMRNibbleArray m_blockLight; // 方块光照
+    SWMRNibbleArray m_skyLight;  // 天空光照
     
     bool m_isDirty = true;
     bool m_isLightingDirty = true;

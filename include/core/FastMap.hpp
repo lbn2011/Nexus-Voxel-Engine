@@ -25,11 +25,11 @@ private:
          */
         virtual int getFactorToNext() const = 0;
         /**
-         * @brief 根据映射索引获取值
+         * @brief 根据映射索引获取属性值
          * @param mapIndex 映射索引
-         * @return 值
+         * @return 属性值（std::any）
          */
-        virtual T getValue(int mapIndex) const = 0;
+        virtual std::any getValue(int mapIndex) const = 0;
         /**
          * @brief 在映射索引中替换值
          * @param mapIndex 映射索引
@@ -62,9 +62,10 @@ private:
         /**
          * @brief 构造函数
          * @param prop 属性
+         * @param possibleValues 属性的可能值列表
          * @param mapFactor 映射因子
          */
-        BinaryFastMapKey(PropertyType prop, int mapFactor);
+        BinaryFastMapKey(PropertyType prop, const std::vector<std::any>& possibleValues, int mapFactor);
         /**
          * @brief 获取到下一个键的因子
          * @return 因子
@@ -113,10 +114,14 @@ public:
     /**
      * @brief 构造函数
      * @param properties 属性列表
+     * @param propertyValues 每个属性的可能值映射
      * @param valuesMap 值映射
      * @param compact 是否紧凑
      */
-    FastMap(const std::vector<void*>& properties, const std::unordered_map<std::unordered_map<void*, std::any>, T>& valuesMap, bool compact = false);
+    FastMap(const std::vector<void*>& properties, 
+            const std::unordered_map<void*, std::vector<std::any>>& propertyValues,
+            const std::unordered_map<std::unordered_map<void*, std::any>, T>& valuesMap, 
+            bool compact = false);
     /**
      * @brief 析构函数
      */

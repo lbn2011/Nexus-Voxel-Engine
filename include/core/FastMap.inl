@@ -6,11 +6,20 @@
 namespace nve {
 
 template<typename T>
-FastMap<T>::FastMap(const std::vector<void*>& properties, const std::unordered_map<std::unordered_map<void*, std::any>, T>& valuesMap, bool compact) {
+FastMap<T>::FastMap(const std::vector<void*>& properties, 
+                    const std::unordered_map<void*, std::vector<std::any>>& propertyValues,
+                    const std::unordered_map<std::unordered_map<void*, std::any>, T>& valuesMap, 
+                    bool compact) {
     int factorUpTo = 1;
     
     for (void* prop : properties) {
-        FastMapKey* key = new BinaryFastMapKey<void*>(prop, factorUpTo);
+        auto it = propertyValues.find(prop);
+        std::vector<std::any> possibleValues;
+        if (it != propertyValues.end()) {
+            possibleValues = it->second;
+        }
+        
+        FastMapKey* key = new BinaryFastMapKey<void*>(prop, possibleValues, factorUpTo);
         keys.push_back(key);
         toKeyIndex[prop] = keys.size() - 1;
         propertySet.insert(prop);
@@ -95,17 +104,23 @@ bool FastMap<T>::contains(const std::unordered_map<void*, std::any>& properties)
 
 template<typename T>
 template<typename PropertyType>
-FastMap<T>::BinaryFastMapKey<PropertyType>::BinaryFastMapKey(PropertyType prop, int mapFactor) {
+FastMap<T>::BinaryFastMapKey<PropertyType>::BinaryFastMapKey(PropertyType prop, const std::vector<std::any>& possibleValues, int mapFactor) {
     property = prop;
     
-    // 假设属性有有限的可能值
-    // 这里简化实现，实际需要根据具体属性类型获取可能的值
-    values = {0, 1, 2, 3, 4, 5, 6, 7};
-    for (int i = 0; i < values.size(); ++i) {
+    // 保存可能值并构建索引映射
+    values = possibleValues;
+    for (int i = 0; i < static_cast<int>(values.size()); ++i) {
         valueToIndex[values[i]] = i;
     }
     
     int numValues = static_cast<int>(values.size());
+    if (numValues == 0) {
+        // 没有可能值，默认使用 1 个
+        values.push_back(0);
+        valueToIndex[values[0]] = 0;
+        numValues = 1;
+    }
+    
     int addedFactor = 1;
     while (addedFactor < numValues) {
         addedFactor <<= 1;
@@ -137,13 +152,13 @@ int FastMap<T>::BinaryFastMapKey<PropertyType>::getFactorToNext() const {
 
 template<typename T>
 template<typename PropertyType>
-T FastMap<T>::BinaryFastMapKey<PropertyType>::getValue(int mapIndex) const {
+std::any FastMap<T>::BinaryFastMapKey<PropertyType>::getValue(int mapIndex) const {
     int clearAbove = mapIndex & ((1 << firstBitAfterValue) - 1);
     int internalIndex = clearAbove >> firstBitInValue;
     if (internalIndex < 0 || internalIndex >= values.size()) {
-        return T();
+        return std::any();
     }
-    return std::any_cast<T>(values[internalIndex]);
+    return values[internalIndex];
 }
 
 template<typename T>

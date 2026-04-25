@@ -17,7 +17,11 @@ private:
     struct ChunkPos {
         int x, z;
         
-        ChunkPos(int x, int z) : x(x), z(z) {}
+        ChunkPos() : x(0), z(0) {
+        }
+        
+        ChunkPos(int x, int z) : x(x), z(z) {
+        }
         
         bool operator==(const ChunkPos& other) const {
             return x == other.x && z == other.z;
@@ -49,11 +53,16 @@ private:
     bool running;
     std::mutex queueMutex;
     
+    // 内部状态结构
+    struct InternalState;
+    std::unique_ptr<InternalState> state;
+    
     void generateSpiralPattern();
     void generateChunk(const ChunkPos& pos);
     
 public:
     ChunkPregenerator(World* world, TaskSystem* taskSystem);
+    ~ChunkPregenerator();
     
     void start(int radius, const glm::ivec2& center);
     void stop();
@@ -61,6 +70,9 @@ public:
     bool isRunning() const;
     int getProgress() const;
     int getTotalChunks() const;
+    float getProgressPercent() const;
+    
+    bool waitForCompletion(int timeoutMs = 0);
     
     void update();
 };

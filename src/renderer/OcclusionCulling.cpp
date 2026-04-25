@@ -133,7 +133,7 @@ bool OcclusionCulling::isChunkVisible(int chunkX, int chunkZ, const glm::vec3& c
  * @param cameraPos 相机位置
  */
 void OcclusionCulling::bfsSearch(int startX, int startZ, const glm::vec3& cameraPos) {
-    std::unordered_set<glm::ivec2, FastHash<glm::ivec2>> visited;
+    std::unordered_set<glm::ivec2, ivec2_hash> visited;
     bfsQueue.push(glm::ivec2(startX, startZ));
     visited.insert(glm::ivec2(startX, startZ));
     

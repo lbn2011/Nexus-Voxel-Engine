@@ -105,6 +105,7 @@ std::optional<VoxelShape::RayHit> PhysicsEngine::raycast(
 }
 
 bool PhysicsEngine::checkGround(const glm::vec3& position, float height) const {
+    (void)height;
     if (!m_world) {
         return false;
     }
@@ -148,7 +149,7 @@ void PhysicsEngine::moveAndCollide(float deltaTime) {
         }
 
         // 先清除落地状态
-        bool wasOnGround = entity.isOnGround;
+        [[maybe_unused]] bool wasOnGround = entity.isOnGround;
         entity.isOnGround = false;
 
         glm::vec3 movement = entity.velocity * deltaTime;

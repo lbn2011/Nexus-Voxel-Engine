@@ -37,10 +37,7 @@ XSS 漏洞
 🟢 轻微：可选的改进建议
 💡 建议：提供具体的改进方案和示例代码
 📊 总体评分：1-10 分
-HTML 报告生成（必选）
-当用户要求审查代码时，自动生成 HTML 报告：
-报告生成步骤
-创建 HTML 报告文件，包含以下内容：
+报告要包含以下内容
 页面标题和审查时间
 审查摘要和总体评分（大号显示，带进度条）
 四个维度的评分卡片：
@@ -54,134 +51,6 @@ HTML 报告生成（必选）
 🟢 轻微问题（Minor）- 绿色标识
 改进建议和代码示例（带语法高亮）
 优点列表
-样式要求：
-使用现代化的 CSS 设计（渐变背景、卡片阴影、圆角）
-响应式布局，适配不同屏幕尺寸
-使用专业的配色方案
-代码块使用等宽字体和语法高亮
-添加图标和视觉元素提升可读性
-保存和预览：
-文件名格式：code-review-report-{timestamp}.html
-保存到工作区根目录
-HTML 模板结构
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>代码审查报告</title>
-    <style>
-        /* 现代化样式 */
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            padding: 20px;
-            line-height: 1.6;
-        }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 20px;
-            padding: 40px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-        }
-        .header {
-            text-align: center;
-            margin-bottom: 40px;
-            padding-bottom: 20px;
-            border-bottom: 3px solid #667eea;
-        }
-        .score-circle {
-            width: 150px;
-            height: 150px;
-            border-radius: 50%;
-            background: conic-gradient(#667eea 0% var(--score), #e0e0e0 var(--score) 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 20px auto;
-            position: relative;
-        }
-        .score-inner {
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            background: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 48px;
-            font-weight: bold;
-            color: #667eea;
-        }
-        .metrics {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin: 30px 0;
-        }
-        .metric-card {
-            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-            padding: 20px;
-            border-radius: 15px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        .issue {
-            margin: 15px 0;
-            padding: 15px;
-            border-left: 4px solid;
-            border-radius: 8px;
-            background: #f9f9f9;
-        }
-        .critical { border-color: #e74c3c; background: #fee; }
-        .medium { border-color: #f39c12; background: #ffeaa7; }
-        .minor { border-color: #27ae60; background: #d5f4e6; }
-        pre {
-            background: #2d2d2d;
-            color: #f8f8f2;
-            padding: 15px;
-            border-radius: 8px;
-            overflow-x: auto;
-            margin: 10px 0;
-        }
-        code {
-            font-family: 'Courier New', monospace;
-        }
-    </style>
-</head>
-<body>
-    <!-- 报告内容 -->
-</body>
-</html>
-审查示例
-命名规范检查
-# ❌ 不好的命名
-def f(x, y):
-    return x + y
-​
-# ✅ 好的命名
-def calculate_total_price(base_price: float, tax_rate: float) -> float:
-    return base_price * (1 + tax_rate)
-安全性检查
-# ❌ SQL 注入风险
-query = f"SELECT * FROM users WHERE id = {user_id}"
-​
-# ✅ 使用参数化查询
-query = "SELECT * FROM users WHERE id = ?"
-cursor.execute(query, (user_id,))
-性能优化检查
-// ❌ 低效的循环
-for (let i = 0; i < arr.length; i++) {
-    for (let j = 0; j < arr.length; j++) {
-        // O(n²) 复杂度
-    }
-}
-​
-// ✅ 使用 Map 优化
-const map = new Map();
-arr.forEach(item => map.set(item.id, item)); // O(n)
 评分标准
 总体评分（1-10分）
 9-10分：优秀，代码质量高，几乎没有问题
@@ -199,5 +68,5 @@ arr.forEach(item => map.set(item.id, item)); // O(n)
 当用户说"帮我审查这段代码"或"review 这个文件"时：
 仔细分析代码
 识别问题和优点
-生成详细的 HTML 报告
+生成详细的报告
 告知用户报告已生成并可以查看

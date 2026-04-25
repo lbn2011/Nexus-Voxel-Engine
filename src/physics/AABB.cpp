@@ -26,9 +26,11 @@ AABB::AABB(const glm::vec3& center, float halfExtent) noexcept
     , m_max(center + glm::vec3(halfExtent)) {
 }
 
-AABB::AABB(const glm::vec3& center, const glm::vec3& halfExtents) noexcept
-    : m_min(center - halfExtents)
-    , m_max(center + halfExtents) {
+AABB AABB::fromCenterAndHalfExtents(const glm::vec3& center, const glm::vec3& halfExtents) noexcept {
+    AABB aabb;
+    aabb.m_min = center - halfExtents;
+    aabb.m_max = center + halfExtents;
+    return aabb;
 }
 
 // ============================================

@@ -28,6 +28,24 @@ private:
 
 public:
     // ============================================
+    // 标准方块 ID 常量
+    // ============================================
+
+    static constexpr BlockId AIR = 0;
+    static constexpr BlockId STONE = 1;
+    static constexpr BlockId DIRT = 2;
+    static constexpr BlockId GRASS = 3;
+    static constexpr BlockId WOOD = 4;
+    static constexpr BlockId LEAVES = 5;
+    static constexpr BlockId SAND = 6;
+    static constexpr BlockId WATER = 7;
+    static constexpr BlockId SLAB = 8;
+    static constexpr BlockId STAIRS = 9;
+    static constexpr BlockId FENCE = 10;
+    static constexpr BlockId GLASS = 11;
+    static constexpr BlockId DOOR = 12;
+
+    // ============================================
     // 构造函数（单件模式）
     // ============================================
 
@@ -74,25 +92,6 @@ public:
      * @brief 清空注册表
      */
     void clear() noexcept;
-
-private:
-    // ============================================
-    // 标准方块 ID 常量
-    // ============================================
-
-    static constexpr BlockId AIR = 0;
-    static constexpr BlockId STONE = 1;
-    static constexpr BlockId DIRT = 2;
-    static constexpr BlockId GRASS = 3;
-    static constexpr BlockId WOOD = 4;
-    static constexpr BlockId LEAVES = 5;
-    static constexpr BlockId SAND = 6;
-    static constexpr BlockId WATER = 7;
-    static constexpr BlockId SLAB = 8;
-    static constexpr BlockId STAIRS = 9;
-    static constexpr BlockId FENCE = 10;
-    static constexpr BlockId GLASS = 11;
-    static constexpr BlockId DOOR = 12;
 
     /**
      * @brief 初始化标准形状

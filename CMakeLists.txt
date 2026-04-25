@@ -80,6 +80,9 @@ find_path(MINIAUDIO_INCLUDE_DIRS "miniaudio.h")
 set(VCPKG_INCLUDE_DIR "${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/include")
 message(STATUS "Using vcpkg include directory: ${VCPKG_INCLUDE_DIR}")
 
+# 启用 GLM 实验特性
+add_compile_definitions(GLM_ENABLE_EXPERIMENTAL)
+
 set(FASTNOISE2_ROOT "${CMAKE_SOURCE_DIR}/third_party/FastNoise2/FastNoise2")
 set(FASTNOISE2_INCLUDE_DIR "${FASTNOISE2_ROOT}/include")
 

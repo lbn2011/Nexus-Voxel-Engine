@@ -1,6 +1,7 @@
 #include "core/MemoryOptimizer.hpp"
 #include "core/LogManager.hpp"
 #include <glm/glm.hpp>
+#include <typeinfo>
 
 namespace nve {
 
@@ -8,7 +9,7 @@ namespace nve {
  * @brief 内存优化器构造函数
  */
 MemoryOptimizer::MemoryOptimizer() {
-    // 初始化内存池
+    NVE_CORE_INFO("MemoryOptimizer initialized");
 }
 
 /**
@@ -16,6 +17,7 @@ MemoryOptimizer::MemoryOptimizer() {
  */
 MemoryOptimizer::~MemoryOptimizer() {
     clearAllPools();
+    NVE_CORE_INFO("MemoryOptimizer destroyed");
 }
 
 /**
@@ -36,8 +38,10 @@ T* MemoryOptimizer::intern(const T& value) {
     } else if constexpr (std::is_same_v<T, bool>) {
         return boolPool.getOrCreate(value);
     } else {
-        // 对于其他类型，直接返回新对象
-        return new T(value);
+        // 对于其他类型，使用内存池
+        T* ptr = allocate<T>();
+        *ptr = value;
+        return ptr;
     }
 }
 
@@ -52,12 +56,14 @@ T* MemoryOptimizer::allocate() {
     auto it = memoryPools.find(poolName);
     
     if (it == memoryPools.end()) {
-        auto pool = std::make_unique<MemoryPool<T>>();
-        memoryPools[poolName] = std::move(pool);
+        auto wrapper = std::make_unique<PoolWrapper<T>>();
+        PoolWrapper<T>* wrapperPtr = wrapper.get();
+        memoryPools[poolName] = std::move(wrapper);
+        return wrapperPtr->pool->allocate();
     }
     
-    MemoryPool<T>* pool = static_cast<MemoryPool<T>*>(memoryPools[poolName].get());
-    return pool->allocate();
+    PoolWrapper<T>* wrapper = static_cast<PoolWrapper<T>*>(it->second.get());
+    return wrapper->pool->allocate();
 }
 
 /**
@@ -67,8 +73,17 @@ T* MemoryOptimizer::allocate() {
  */
 template<typename T>
 void MemoryOptimizer::deallocate(T* ptr) {
-    // 简化实现，实际需要跟踪内存块和引用计数
-    delete ptr;
+    if (!ptr) return;
+    
+    std::string poolName = typeid(T).name();
+    auto it = memoryPools.find(poolName);
+    
+    if (it != memoryPools.end()) {
+        PoolWrapper<T>* wrapper = static_cast<PoolWrapper<T>*>(it->second.get());
+        wrapper->pool->deallocate(ptr);
+    } else {
+        delete ptr;
+    }
 }
 
 /**
@@ -79,8 +94,7 @@ void MemoryOptimizer::deallocate(T* ptr) {
 size_t MemoryOptimizer::getPoolSize(const std::string& poolName) const {
     auto it = memoryPools.find(poolName);
     if (it != memoryPools.end()) {
-        // 简化实现，实际需要返回正确的大小
-        return 0;
+        return it->second->size();
     }
     return 0;
 }
@@ -92,7 +106,7 @@ size_t MemoryOptimizer::getPoolSize(const std::string& poolName) const {
 void MemoryOptimizer::clearPool(const std::string& poolName) {
     auto it = memoryPools.find(poolName);
     if (it != memoryPools.end()) {
-        memoryPools.erase(it);
+        it->second->clear();
     }
 }
 

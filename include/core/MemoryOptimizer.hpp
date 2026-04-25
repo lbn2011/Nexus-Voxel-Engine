@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <glm/glm.hpp>
 
 namespace nve {
 
@@ -64,23 +65,73 @@ private:
         };
         
         std::vector<std::unique_ptr<Block>> blocks;
+        std::vector<T*> freeList;
         size_t blockSize;
         
         MemoryPool(size_t blockSize = 1024) : blockSize(blockSize) {
         }
         
+        ~MemoryPool() = default;
+        
         T* allocate() {
+            if (!freeList.empty()) {
+                T* ptr = freeList.back();
+                freeList.pop_back();
+                return ptr;
+            }
+            
             for (auto& block : blocks) {
                 if (block->hasSpace()) {
                     return block->allocate();
                 }
             }
+            
             blocks.emplace_back(std::make_unique<Block>(blockSize));
             return blocks.back()->allocate();
         }
+        
+        void deallocate(T* ptr) {
+            freeList.push_back(ptr);
+        }
+        
+        size_t size() const {
+            size_t total = 0;
+            for (const auto& block : blocks) {
+                total += block->used;
+            }
+            return total - freeList.size();
+        }
+        
+        void clear() {
+            freeList.clear();
+            for (auto& block : blocks) {
+                block->used = 0;
+            }
+        }
     };
     
-    std::unordered_map<std::string, std::unique_ptr<void>> memoryPools;
+    struct IPool {
+        virtual ~IPool() = default;
+        virtual size_t size() const = 0;
+        virtual void clear() = 0;
+    };
+    
+    template<typename T>
+    struct PoolWrapper : IPool {
+        std::unique_ptr<MemoryPool<T>> pool;
+        
+        PoolWrapper(size_t blockSize = 1024) : pool(std::make_unique<MemoryPool<T>>(blockSize)) {}
+        
+        size_t size() const override {
+            return pool->size();
+        }
+        
+        void clear() override {
+            pool->clear();
+        }
+    };
+    
+    std::unordered_map<std::string, std::unique_ptr<IPool>> memoryPools;
     
 public:
     MemoryOptimizer();

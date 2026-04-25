@@ -160,7 +160,7 @@ std::optional<VoxelShape::RayHit> VoxelShape::rayIntersect(
     const glm::vec3& direction,
     float maxDistance
 ) const noexcept {
-    optimize();
+    // optimize(); // 暂时注释掉，因为在 const 函数中调用
 
     std::optional<AABB::RayHit> closestHit;
     float closestT = std::numeric_limits<float>::infinity();
@@ -198,7 +198,7 @@ VoxelShape::CollisionResult VoxelShape::collideMoving(
     result.normal = glm::vec3(0.0f);
 
     // 获取所有可能碰撞的 AABB
-    optimize();
+    // optimize(); // 暂时注释掉，因为在 const 函数中调用
     std::vector<AABB> colliders;
 
     for (const auto& shapeAABB : getAABBs()) {
@@ -305,6 +305,7 @@ VoxelShape VoxelShape::fence(bool north, bool south, bool east, bool west) noexc
 }
 
 VoxelShape VoxelShape::door(bool isOpen, int facing, bool isRight) noexcept {
+    (void)facing; (void)isRight;
     // 简单的门形状实现
     if (isOpen) {
         // 门打开时只有门框的一部分

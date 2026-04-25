@@ -71,6 +71,7 @@ struct BlockDef {
 };
 
 int main(int argc, char* argv[]) {
+    (void)argc;
     // 设置全局异常处理器
     std::set_terminate(globalExceptionHandler);
     
@@ -151,7 +152,17 @@ int main(int argc, char* argv[]) {
 
         // 初始化方块形状注册表
         auto& blockShapeRegistry = nve::physics::BlockShapeRegistry::getInstance();
+        (void)blockShapeRegistry;
         NVE_CORE_INFO("BlockShapeRegistry initialized with standard shapes");
+
+        World world;
+        WorldGenerator worldGenerator;
+        // 世界生成配置
+        i32 worldSeed = config.getInt("world.seed", 12345);
+        worldGenerator.setSeed(worldSeed);
+
+        renderer::ChunkMeshBuilder meshBuilder;
+        nve::game::BlockInteraction blockInteraction;
 
         // 初始化物理引擎
         float gravity = config.getFloat("physics.gravity", 9.81f);
@@ -223,15 +234,6 @@ int main(int argc, char* argv[]) {
         inputManager.setMouseCursorMode(false);
         NVE_CORE_INFO("Cursor disabled by default for mouse look");
 
-        World world;
-        WorldGenerator worldGenerator;
-        // 世界生成配置
-        u64 worldSeed = config.getInt("world.seed", 12345);
-        worldGenerator.setSeed(worldSeed);
-
-        renderer::ChunkMeshBuilder meshBuilder;
-        nve::game::BlockInteraction blockInteraction;
-
         // 创建 ChunkManager
         ChunkManager chunkManager(world, worldGenerator, meshBuilder);
         chunkManager.initialize();
@@ -290,6 +292,10 @@ int main(int argc, char* argv[]) {
             glm::vec3 cameraPos;
             glm::vec3 cameraForward;
             glm::vec3 cameraRight;
+            glm::vec3 cameraUp(0.0f, 1.0f, 0.0f);
+            float cameraFov = glm::radians(70.0f);
+            float cameraNear = 0.1f;
+            float cameraFar = 1000.0f;
             
             if (playerPhysicsId.has_value()) {
                 auto* playerPhysicsEntity = physicsEngine.getEntity(playerPhysicsId.value());
@@ -299,6 +305,10 @@ int main(int argc, char* argv[]) {
                     
                     cameraForward = playerCamera->front;
                     cameraRight = playerCamera->right;
+                    cameraUp = playerCamera->up;
+                    cameraFov = playerCamera->fov;
+                    cameraNear = playerCamera->nearPlane;
+                    cameraFar = playerCamera->farPlane;
                     
                     // 只在水平面上移动
                     glm::vec3 forwardHorizontal = glm::normalize(glm::vec3(cameraForward.x, 0.0f, cameraForward.z));
@@ -349,6 +359,10 @@ int main(int argc, char* argv[]) {
                 auto playerCamera = componentManager.getComponent<ecs::CameraComponent>(playerEntity);
                 cameraPos = playerTransform->position;
                 cameraForward = playerCamera->front;
+                cameraUp = playerCamera->up;
+                cameraFov = playerCamera->fov;
+                cameraNear = playerCamera->nearPlane;
+                cameraFar = playerCamera->farPlane;
             }
 
             // 每50帧记录一次玩家位置
@@ -361,9 +375,9 @@ int main(int argc, char* argv[]) {
             // 更新区块管理器
             chunkManager.update(cameraPos);
 
-            glm::mat4 view = glm::lookAt(cameraPos, cameraPos + cameraForward, playerCamera->up);
+            glm::mat4 view = glm::lookAt(cameraPos, cameraPos + cameraForward, cameraUp);
             float aspectRatio = static_cast<float>(rhi.getWindowWidth()) / static_cast<float>(rhi.getWindowHeight());
-            glm::mat4 projection = glm::perspective(playerCamera->fov, aspectRatio, playerCamera->nearPlane, playerCamera->farPlane);
+            glm::mat4 projection = glm::perspective(cameraFov, aspectRatio, cameraNear, cameraFar);
             renderManager.updateFrustum(projection * view);
 
             if (inputManager.isMouseButtonJustPressed(input::MouseButton::Left)) {

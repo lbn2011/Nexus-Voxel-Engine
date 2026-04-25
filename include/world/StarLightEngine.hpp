@@ -4,9 +4,11 @@
 #include "core/SWMRNibbleArray.hpp"
 #include "world/ChunkSection.hpp"
 #include <array>
+#include <glm/glm.hpp>
 
 namespace nve {
 namespace world {
+class World; ///< 世界类前向声明
 
 enum class AxisDirection {
     POSITIVE_X = 0,
@@ -58,9 +60,28 @@ protected:
         0xFFFFFFBF  // ~(1 << POSITIVE_Y)
     };
     
+    /**
+     * @brief 方块发光等级表（对应方块ID）
+     */
+    static constexpr std::array<int, 256> EMISSIVE_LEVELS = []() {
+        std::array<int, 256> arr = {};
+        arr.fill(0);
+        arr[1] = 15; // 火把
+        arr[2] = 14; // 灯笼
+        arr[3] = 12; // 萤石
+        arr[4] = 8;  // 红石火把（亮）
+        arr[5] = 14; // 南瓜灯
+        arr[6] = 13; // 海晶灯
+        arr[7] = 10; // 发光黑曜石
+        arr[8] = 7;  // 岩浆块
+        arr[9] = 15; // 信标
+        return arr;
+    }();
+    
     bool skylightPropagator;
     int emittedLightMask;
     
+    World* world; ///< 世界引用
     ChunkSection* sectionCache[3 * 3 * 16]; // 3x3x16 cache
     SWMRNibbleArray* nibbleCache[3 * 3 * 16];
     bool notifyUpdateCache[3 * 3 * 16];
@@ -77,8 +98,19 @@ protected:
     void setLightLevel(int x, int y, int z, int level);
     
 public:
-    StarLightEngine(bool skylightPropagator);
+    /**
+     * @brief 构造函数
+     * @param skylightPropagator 是否为天空光照传播器
+     * @param world 世界指针
+     */
+    explicit StarLightEngine(bool skylightPropagator, World* world = nullptr);
     virtual ~StarLightEngine() = default;
+    
+    /**
+     * @brief 设置世界指针
+     * @param world 世界指针
+     */
+    void setWorld(World* world);
     
     virtual void propagateLight(ChunkSection& section, int x, int y, int z, int level) = 0;
     virtual void updateLight(ChunkSection& section) = 0;

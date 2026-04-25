@@ -2,9 +2,19 @@
 
 #include "core/Types.hpp"
 #include "renderer/ChunkMeshBuilder.hpp"
+#include "world/ChunkSection.hpp"
 #include <glm/glm.hpp>
 #include <vector>
 #include <unordered_map>
+#include <functional>
+
+namespace std {
+    template<> struct hash<glm::ivec2> {
+        size_t operator()(const glm::ivec2& vec) const noexcept {
+            return hash<int>()(vec.x) ^ (hash<int>()(vec.y) << 1);
+        }
+    };
+}
 
 namespace nve {
 
@@ -25,7 +35,7 @@ private:
     int maxLOD;
     
     struct ChunkLODData {
-        std::vector<MeshData> meshes;
+        std::vector<ChunkMesh> meshes;
         bool needsUpdate;
         
         ChunkLODData() : needsUpdate(false) {}
@@ -42,8 +52,8 @@ public:
     void addLODLevel(int level, float distance, float resolution);
     int getLODForDistance(float distance) const;
     
-    void updateChunkLOD(const glm::ivec2& chunkPos, const ChunkSection& section, const glm::vec3& cameraPos);
-    const MeshData& getChunkMesh(const glm::ivec2& chunkPos, int lod) const;
+    void updateChunkLOD(const glm::ivec2& chunkPos, const world::ChunkSection& section, const glm::vec3& cameraPos);
+    const ChunkMesh& getChunkMesh(const glm::ivec2& chunkPos, int lod) const;
     
     int getMaxLOD() const;
     const std::vector<LODLevel>& getLODLevels() const;

@@ -3,26 +3,26 @@
 
 namespace nve {
 
-thread_local std::deque<byte*> SWMRNibbleArray::WORKING_BYTES_POOL;
+thread_local std::deque<u8*> SWMRNibbleArray::WORKING_BYTES_POOL;
 
 /**
  * @brief 分配字节数组
  * @return 分配的字节数组指针
  */
-byte* SWMRNibbleArray::allocateBytes() {
+u8* SWMRNibbleArray::allocateBytes() {
     if (!WORKING_BYTES_POOL.empty()) {
-        byte* bytes = WORKING_BYTES_POOL.front();
+        u8* bytes = WORKING_BYTES_POOL.front();
         WORKING_BYTES_POOL.pop_front();
         return bytes;
     }
-    return new byte[ARRAY_SIZE]();
+    return new u8[ARRAY_SIZE]();
 }
 
 /**
  * @brief 释放字节数组
  * @param bytes 要释放的字节数组指针
  */
-void SWMRNibbleArray::freeBytes(byte* bytes) {
+void SWMRNibbleArray::freeBytes(u8* bytes) {
     if (bytes) {
         WORKING_BYTES_POOL.push_back(bytes);
     }
@@ -33,7 +33,7 @@ void SWMRNibbleArray::freeBytes(byte* bytes) {
  * @param data 数据指针
  * @return 是否全为零
  */
-bool SWMRNibbleArray::isAllZero(const byte* data) {
+bool SWMRNibbleArray::isAllZero(const u8* data) {
     for (int i = 0; i < ARRAY_SIZE; ++i) {
         if (data[i] != 0) {
             return false;
@@ -60,12 +60,12 @@ SWMRNibbleArray::~SWMRNibbleArray() {
  * @return 存储的值
  */
 int SWMRNibbleArray::getVisible(int index) const {
-    const byte* visibleBytes = storageVisible.load(std::memory_order_acquire);
+    const u8* visibleBytes = storageVisible.load(std::memory_order_acquire);
     if (!visibleBytes) {
         return 0;
     }
     
-    const byte value = visibleBytes[index >> 1];
+    const u8 value = visibleBytes[index >> 1];
     return ((value >> ((index & 1) << 2)) & 0xF);
 }
 
@@ -81,7 +81,7 @@ void SWMRNibbleArray::set(int index, int value) {
     
     int shift = (index & 1) << 2;
     int i = index >> 1;
-    storageUpdating[i] = static_cast<byte>(
+    storageUpdating[i] = static_cast<u8>(
         (storageUpdating[i] & (0xF0 >> shift)) | (value << shift)
     );
 }
@@ -91,7 +91,7 @@ void SWMRNibbleArray::set(int index, int value) {
  */
 void SWMRNibbleArray::swapUpdatingAndMarkDirty() {
     int currentState = stateVisible.load(std::memory_order_acquire);
-    byte* currentStorage = storageVisible.load(std::memory_order_acquire);
+    u8* currentStorage = storageVisible.load(std::memory_order_acquire);
     
     switch (currentState) {
         case INIT_STATE_NULL:
@@ -145,9 +145,9 @@ bool SWMRNibbleArray::updateVisible() {
             }
             stateVisible.store(INIT_STATE_UNINIT, std::memory_order_release);
         } else {
-            byte* currentVisible = storageVisible.load(std::memory_order_acquire);
+            u8* currentVisible = storageVisible.load(std::memory_order_acquire);
             if (!currentVisible) {
-                byte* newStorage = new byte[ARRAY_SIZE];
+                u8* newStorage = new u8[ARRAY_SIZE];
                 std::memcpy(newStorage, storageUpdating, ARRAY_SIZE);
                 storageVisible.store(newStorage, std::memory_order_release);
             } else {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/Types.hpp"
-#include "renderer/IRHI.hpp"
+#include "rhi/IRHI.hpp"
 #include "world/ChunkSection.hpp"
 #include <glm/glm.hpp>
 #include <vector>
@@ -11,6 +11,12 @@
 namespace nve {
 
 namespace renderer {
+
+struct ivec2_hash {
+    size_t operator()(const glm::ivec2& v) const {
+        return (static_cast<size_t>(v.x) << 32) | static_cast<u32>(v.y);
+    }
+};
 
 class OcclusionCulling {
 private:

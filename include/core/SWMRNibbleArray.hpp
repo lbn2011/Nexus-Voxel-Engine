@@ -5,6 +5,7 @@
 #include <vector>
 #include <thread>
 #include <deque>
+#include <mutex>
 
 namespace nve {
 
@@ -20,34 +21,34 @@ private:
     
     static constexpr int ARRAY_SIZE = 16 * 16 * 16 / (8 / 4); // 4096 blocks / 2 = 2048 bytes
     
-    static thread_local std::deque<byte*> WORKING_BYTES_POOL; ///< 线程本地工作字节池
+    static thread_local std::deque<u8*> WORKING_BYTES_POOL; ///< 线程本地工作字节池
     
     /**
      * @brief 分配字节
      * @return 分配的字节指针
      */
-    static byte* allocateBytes();
+    static u8* allocateBytes();
     /**
      * @brief 释放字节
      * @param bytes 字节指针
      */
-    static void freeBytes(byte* bytes);
+    static void freeBytes(u8* bytes);
     
     /**
      * @brief 检查数据是否全为零
      * @param data 数据指针
      * @return 是否全为零
      */
-    static bool isAllZero(const byte* data);
+    static bool isAllZero(const u8* data);
     
     // Updating state (single writer)
     int stateUpdating = INIT_STATE_NULL; ///< 更新状态
-    byte* storageUpdating = nullptr;     ///< 更新存储
+    u8* storageUpdating = nullptr;     ///< 更新存储
     bool updatingDirty = false;          ///< 更新是否脏
     
     // Visible state (multiple readers)
     std::atomic<int> stateVisible{INIT_STATE_NULL}; ///< 可见状态
-    std::atomic<byte*> storageVisible{nullptr};     ///< 可见存储
+    std::atomic<u8*> storageVisible{nullptr};     ///< 可见存储
     
     // Mutex for synchronization
     std::mutex updateMutex; ///< 更新互斥锁
